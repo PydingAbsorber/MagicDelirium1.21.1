@@ -1,0 +1,253 @@
+{
+  "variants": {
+    "step=0": {
+      "model": "magicdelirium:block/kettle_empty"
+    },
+    "step=1": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=2": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=3": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=4": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=5": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=6": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=7": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=8": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=9": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=10": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=11": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=12": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=13": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=14": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=15": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=16": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=17": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=18": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=19": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=20": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=21": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=22": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=23": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=24": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=25": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=26": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=27": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=28": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=29": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=30": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=31": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=32": {
+      "model": "magicdelirium:block/kettle_mix"
+    },
+    "step=33": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=34": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=35": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=36": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=37": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=38": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=39": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=40": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=41": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=42": {
+      "model": "magicdelirium:block/kettle_boil"
+    },
+    "step=43": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=44": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=45": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=46": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=47": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=48": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=49": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=50": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=51": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=52": {
+      "model": "magicdelirium:block/kettle_hot"
+    },
+    "step=53": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=54": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=55": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=56": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=57": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=58": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=59": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=60": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=61": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=62": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=63": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=64": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=65": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=66": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=67": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=68": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=69": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=70": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=71": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=72": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=73": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=74": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=75": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=76": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=77": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=78": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=79": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=80": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=81": {
+      "model": "magicdelirium:block/kettle_done"
+    },
+    "step=82": {
+      "model": "magicdelirium:block/kettle_done"
+    }
+  }
+}

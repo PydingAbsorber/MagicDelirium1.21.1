@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/template_cauldron_full",
+  "textures": {
+    "particle": "minecraft:block/cauldron_side_magicdelirium_bronze",
+    "inside": "minecraft:block/cauldron_inner_magicdelirium_bronze",
+    "side": "minecraft:block/cauldron_side_magicdelirium_bronze",
+    "bottom": "minecraft:block/cauldron_bottom_magicdelirium_bronze",
+    "top": "minecraft:block/cauldron_top_magicdelirium_bronze",
+    "content": "magicdelirium:block/mix"
+  }
+}

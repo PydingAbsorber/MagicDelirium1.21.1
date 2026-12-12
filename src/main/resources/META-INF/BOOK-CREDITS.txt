@@ -1,0 +1,5 @@
+Book icon base: book_02.png by 7Soul1, CC0.
+Collection: CC0 Book Icons, compiled by AntumDeluge
+https://opengameart.org/content/cc0-book-icons
+https://creativecommons.org/publicdomain/zero/1.0/
+The item model adds an original pixel mushroom emblem as a separate layer.

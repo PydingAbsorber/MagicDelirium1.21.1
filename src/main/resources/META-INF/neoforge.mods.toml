@@ -1,0 +1,16 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="magicdelirium"
+version="1.3.3"
+displayName="Magic Delirium"
+[[dependencies.magicdelirium]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.267,)"
+[[dependencies.magicdelirium]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+

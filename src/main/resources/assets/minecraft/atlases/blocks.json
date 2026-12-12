@@ -1,0 +1,18 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:paletted_permutations",
+      "textures": [
+        "minecraft:block/cauldron_bottom",
+        "minecraft:block/cauldron_inner",
+        "minecraft:block/cauldron_side",
+        "minecraft:block/cauldron_top",
+        "minecraft:item/cauldron"
+      ],
+      "palette_key": "magicdelirium:palettes/cauldron",
+      "permutations": {
+        "magicdelirium_bronze": "magicdelirium:palettes/bronze"
+      }
+    }
+  ]
+}

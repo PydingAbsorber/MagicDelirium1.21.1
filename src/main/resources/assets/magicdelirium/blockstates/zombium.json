@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "age=0": {
+      "model": "magicdelirium:block/zombium_0"
+    },
+    "age=1": {
+      "model": "magicdelirium:block/zombium_1"
+    },
+    "age=2": {
+      "model": "magicdelirium:block/zombium"
+    }
+  }
+}

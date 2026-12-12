@@ -1,0 +1,89 @@
+package dev.pyding.delirium;
+
+import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.projectile.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.phys.*;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import static dev.pyding.delirium.Magic.*;
+
+final class Spores {
+    private static final String ICE=ID+".snow";
+
+    static void fireSnow(ServerLevel l,BlockPos p,LivingEntity target) {
+        var ball=new Snowball(l,p.getX()+.5,p.getY()+.6,p.getZ()+.5);
+        ball.getPersistentData().putBoolean(ICE,true);
+        var aim=target.getBoundingBox().getCenter().subtract(ball.position());
+        ball.shoot(aim.x,aim.y+.007*aim.lengthSqr(),aim.z,1.55f,0);
+        l.addFreshEntity(ball);
+    }
+
+    // Cross-shaped plants have no collision box. Check the swept path of spit.
+    static void crossing(net.neoforged.neoforge.event.tick.EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LlamaSpit shot) || !(shot.level() instanceof ServerLevel l)
+                || shot.getPersistentData().getBoolean("magicdelirium.seeded")) return;
+        var end=shot.position().add(shot.getDeltaMovement());
+        Habitat.nearby(l,shot.blockPosition(),3,root -> {
+            var p=root.getBlockPos();
+            if (root.getBlockState().is(Kind.PUFF.cap()) && new AABB(p).inflate(.12).clip(shot.position(),end).isPresent()) {
+                root.startSeed=true;
+                shot.getPersistentData().putBoolean("magicdelirium.seeded",true);
+            }
+        });
+    }
+    static void impact(ProjectileImpactEvent ev) {
+        var shot=ev.getProjectile();
+        if (!(shot.level() instanceof ServerLevel l)) return;
+        var hit=ev.getRayTraceResult();
+        if (shot instanceof Snowball && shot.getPersistentData().getBoolean(ICE)) {
+            if (hit instanceof EntityHitResult entity && entity.getEntity() instanceof LivingEntity e) {
+                e.clearFire();
+                if (e instanceof Blaze && e.hurt(l.damageSources().thrown(shot,null),1) && e.isDeadOrDying())
+                    Habitat.grow(l,e.blockPosition(),Kind.CHILL);
+                ev.setCanceled(true);
+                l.broadcastEntityEvent(shot,(byte)3);
+                shot.discard();
+            }
+            return;
+        }
+        if (!(shot instanceof LlamaSpit || shot instanceof ThrownPotion)) return;
+        var center=BlockPos.containing(hit.getLocation());
+        int radius=shot instanceof ThrownPotion ? 4 : 1;
+        Habitat.nearby(l,center,radius,root -> {
+            var pos=root.getBlockPos();
+            var block=root.getBlockState().getBlock();
+            if (shot instanceof ThrownPotion bottle && block==Kind.FUSE.cap()) {
+                var dose=bottle.getItem();
+                if (!(dose.getItem() instanceof Elixir) &&
+                    !dose.getOrDefault(DataComponents.POTION_CONTENTS,PotionContents.EMPTY).hasEffects()) return;
+                root.infusion=dose.copyWithCount(1);
+                root.setChanged();
+                l.sendParticles(ParticleTypes.WITCH,pos.getX()+.5,pos.getY()+.6,pos.getZ()+.5,15,.2,.2,.2,.03);
+            } else if (shot instanceof LlamaSpit && !shot.getPersistentData().getBoolean("magicdelirium.seeded") && block==Kind.PUFF.cap()) {
+                root.startSeed=true;
+            }
+        });
+    }
+
+    static void burst(ServerLevel l,BlockPos p,ItemStack dose,java.util.List<LivingEntity> crowd) {
+        if (dose.isEmpty()) return;
+        if (dose.getItem() instanceof Elixir elixir) {
+            Splash.burst(l,elixir.kind,p.getCenter(),null,Elixir.SHARE.equals(Elixir.finish(dose))?15:9);
+            return;
+        }
+        var contents=dose.getOrDefault(DataComponents.POTION_CONTENTS,PotionContents.EMPTY);
+        for (var e:crowd) if (e.isAlive()) for (var effect:contents.getAllEffects()) {
+            var type=effect.getEffect().value();
+            if (type.isInstantenous()) type.applyInstantenousEffect(null,null,e,effect.getAmplifier(),1);
+            else e.addEffect(new MobEffectInstance(effect));
+        }
+        l.levelEvent(2002,p,contents.getColor());
+    }
+}
