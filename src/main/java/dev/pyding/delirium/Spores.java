@@ -17,6 +17,31 @@ import static dev.pyding.delirium.Magic.*;
 final class Spores {
     private static final String ICE=ID+".snow";
 
+    static void pop(ServerLevel l,SmallFireball ball,HitResult hit) {
+        var pos=hit.getLocation();
+        var at=BlockPos.containing(pos);
+        l.sendParticles(ParticleTypes.EXPLOSION,pos.x,pos.y,pos.z,1,0,0,0,0);
+        l.sendParticles(Flourish.motes.get(Kind.WICK).get(),pos.x,pos.y,pos.z,24,.28,.25,.28,.12);
+        l.playSound(null,at,Flourish.POP.get(),net.minecraft.sounds.SoundSource.BLOCKS,1,1);
+        for (var e:l.getEntitiesOfClass(LivingEntity.class,new AABB(pos,pos).inflate(2),e ->
+            e.isAlive() && !e.fireImmune() && !e.isSpectator() && e.getBoundingBox().distanceToSqr(pos)<=4
+            && !(e instanceof net.minecraft.world.entity.player.Player pl && pl.isCreative()))) {
+            if (l.clip(new net.minecraft.world.level.ClipContext(ball.position(),e.getBoundingBox().getCenter(),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,e))
+                    .getType()!=HitResult.Type.MISS) continue;
+            Ember.scorch(e,120,1);
+            e.igniteForSeconds(6);
+            if (e.hurt(l.damageSources().fireball(ball,null),8) && e instanceof net.minecraft.world.entity.animal.SnowGolem
+                && e.isDeadOrDying() && l.random.nextInt(5)==0) Habitat.grow(l,e.blockPosition(),Kind.WICK);
+        }
+        if (hit instanceof BlockHitResult block && l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOFIRETICK)) {
+            var side=block.getBlockPos().relative(block.getDirection());
+            var fire=net.minecraft.world.level.block.BaseFireBlock.getState(l,side);
+            if (l.isEmptyBlock(side) && !l.isRainingAt(side) && fire.canSurvive(l,side)) l.setBlockAndUpdate(side,fire);
+        }
+        ball.discard();
+    }
+
     static void fireSnow(ServerLevel l,BlockPos p,LivingEntity target) {
         var ball=new Snowball(l,p.getX()+.5,p.getY()+.6,p.getZ()+.5);
         ball.getPersistentData().putBoolean(ICE,true);
@@ -45,7 +70,7 @@ final class Spores {
         if (shot instanceof Snowball && shot.getPersistentData().getBoolean(ICE)) {
             if (hit instanceof EntityHitResult entity && entity.getEntity() instanceof LivingEntity e) {
                 e.clearFire();
-                if (e instanceof Blaze && e.hurt(l.damageSources().thrown(shot,null),1) && e.isDeadOrDying())
+                if (e.hurt(l.damageSources().thrown(shot,null),e instanceof Blaze?1:0) && e.isDeadOrDying())
                     Habitat.grow(l,e.blockPosition(),Kind.CHILL);
                 ev.setCanceled(true);
                 l.broadcastEntityEvent(shot,(byte)3);
@@ -75,7 +100,7 @@ final class Spores {
     static void burst(ServerLevel l,BlockPos p,ItemStack dose,java.util.List<LivingEntity> crowd) {
         if (dose.isEmpty()) return;
         if (dose.getItem() instanceof Elixir elixir) {
-            Splash.burst(l,elixir.kind,p.getCenter(),null,Elixir.SHARE.equals(Elixir.finish(dose))?15:9);
+            Splash.burst(l,elixir.kind,p.getCenter(),null,Elixir.SHARE.equals(Elixir.finish(dose))?15:9,BrewStats.of(dose));
             return;
         }
         var contents=dose.getOrDefault(DataComponents.POTION_CONTENTS,PotionContents.EMPTY);

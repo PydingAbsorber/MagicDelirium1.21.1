@@ -11,6 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -32,10 +34,25 @@ public final class Magic {
     static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     static final List<Supplier<Cap>> CAPS = new ArrayList<>();
     static final List<Supplier<Elixir>> DRINKS = new ArrayList<>();
+    private static final DeferredRegister<EntityType<?>> ENTITIES=DeferredRegister.create(Registries.ENTITY_TYPE,ID);
+    static final Supplier<EntityType<Ember>> EMBER=ENTITIES.register("ember",()->EntityType.Builder
+        .<Ember>of(Ember::new,MobCategory.MISC).sized(.3125f,.3125f).noSave()
+        .clientTrackingRange(4).updateInterval(2).build(id("ember").toString()));
+    static final Holder<MobEffect> SCORCH=status("scorch",0xe6501a,false);
     static final Supplier<Kettle> POT = BLOCKS.register("kettle", Kettle::new);
     static final Holder<MobEffect> SLEEP = status("sleep",0x9f8dd4,false);
     static final Holder<MobEffect> NEEDLES = status("needles",0xbebe7e,false);
+    static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> COMPONENTS =
+        DeferredRegister.create(Registries.DATA_COMPONENT_TYPE,ID);
+    static final Supplier<net.minecraft.core.component.DataComponentType<BrewStats>> STATS=COMPONENTS.register("stats",
+        () -> net.minecraft.core.component.DataComponentType.<BrewStats>builder().persistent(BrewStats.CODEC).build());
+    static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS=DeferredRegister.create(Registries.MENU,ID);
+    static final Supplier<net.minecraft.world.inventory.MenuType<BeltMenu>> BELT_MENU=MENUS.register("belt",
+        () -> new net.minecraft.world.inventory.MenuType<>(BeltMenu::new,net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
+    static final Supplier<Item> BELT=ITEMS.register("belt",Belt::new);
     static final Supplier<Item> BOOK = ITEMS.register("guide", Guide::new);
+    static final Supplier<BlockEntityType<Stitching>> STITCHING=TYPES.register("stitching",
+        ()->BlockEntityType.Builder.of(Stitching::new,POT.get()).build(null));
     static final Supplier<BlockEntityType<Mycelium>> ROOT = TYPES.register("root", () ->
         BlockEntityType.Builder.of(Mycelium::new, CAPS.stream().map(Supplier::get).toArray(Block[]::new)).build(null));
     static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES,ID);
@@ -61,6 +78,9 @@ public final class Magic {
 
     public Magic(IEventBus bus, ModContainer mod) {
         mod.registerConfig(ModConfig.Type.COMMON, CONFIG.build());
+        ENTITIES.register(bus);
+        Flourish.register(bus);
+        NeoForge.EVENT_BUS.addListener(Ember::healing);
         ITEMS.registerSimpleBlockItem("kettle", POT);
         for (Kind k : Kind.values()) {
             var cap = BLOCKS.register(k.id(), () -> new Cap(k));
@@ -71,8 +91,20 @@ public final class Magic {
         FEATURES.register("caps", WildCaps::new);
         TABS.register("cabinet", () -> CreativeModeTab.builder().title(tr("title"))
             .icon(() -> BOOK.get().getDefaultInstance())
-            .displayItems((params, out) -> ITEMS.getEntries().forEach(item -> out.accept(item.get()))).build());
+            .displayItems((params,out) -> {
+                CAPS.forEach(cap -> out.accept(cap.get()));
+                DRINKS.forEach(drink -> out.accept(drink.get()));
+                out.accept(BELT.get());
+                out.accept(BOOK.get());
+                out.accept(POT.get());
+            }).build());
+        COMPONENTS.register(bus);
+        MENUS.register(bus);
+        bus.addListener(Belt.Cycle::register);
         bus.addListener(Whisper::register);
+        NeoForge.EVENT_BUS.addListener(Splash::power);
+        NeoForge.EVENT_BUS.addListener(Kettle::inspect);
+        NeoForge.EVENT_BUS.addListener(Elixir::insulation);
         bus.addListener(Lift::register);
         bus.addListener(Mark::register);
         NeoForge.EVENT_BUS.addListener(Mark::tracking);

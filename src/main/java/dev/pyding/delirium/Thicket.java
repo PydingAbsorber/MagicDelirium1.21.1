@@ -27,7 +27,7 @@ final class Thicket {
         if (++root.hits<3) {
             root.setChanged();
             event.setCanceled(true);
-            Mycelium.tell(event.getPlayer(),Kind.PRICKLE,root.hits==1?"touch":"near");
+            Mycelium.tell(event.getPlayer(),event.getPos(),Kind.PRICKLE,root.hits==1?"touch":"near");
             return;
         }
         if (!root.asleep(l)) sting(l,event.getPos(),event.getPlayer(),10);
@@ -42,6 +42,7 @@ final class Thicket {
             if (armor.isDamageableItem()) before[i]=armor.getMaxDamage();
         }
         if (!e.hurt(l.damageSources().cactus(),damage)) return;
+        if (l.getBlockEntity(p) instanceof Mycelium root) root.fx(l,Kind.PRICKLE,l.getGameTime());
         Mycelium.effect(e,NEEDLES,240,0);
         int best=0;
         for (int i=0;i<ARMOR.length;i++) {
@@ -92,6 +93,7 @@ final class Thicket {
             }
         }
         if (!e.hurt(l.damageSources().magic(),2) || e.isDeadOrDying() || stack.isEmpty()) return false;
+        root.fx(l,Kind.MINT,l.getGameTime());
         var item=new ItemEntity(l,e.getX(),e.getY()+.7,e.getZ(),stack.split(1));
         item.setPickUpDelay(12);
         item.setTarget(item.getUUID());

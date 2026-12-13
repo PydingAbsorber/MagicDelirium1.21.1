@@ -45,45 +45,47 @@ final class Habitat {
     }
 
     // Skip entire 16³ sections which contain no fire or water.
-    static void cool(ServerLevel l,BlockPos p,int radius,boolean freeze) {
-        int x=p.getX(), y=p.getY(), z=p.getZ();
-        var cursor=new BlockPos.MutableBlockPos();
-        for (int cx=(x-radius)>>4;cx<=(x+radius)>>4;cx++)
-            for (int cz=(z-radius)>>4;cz<=(z+radius)>>4;cz++) {
-                var chunk=l.getChunkSource().getChunkNow(cx,cz);
-                if (chunk==null) continue;
-                for (int cy=Math.max(l.getMinSection(),(y-radius)>>4);cy<=Math.min(l.getMaxSection()-1,(y+radius)>>4);cy++) {
-                    var section=chunk.getSection(l.getSectionIndexFromSectionY(cy));
-                    if (section.hasOnlyAir() || !section.maybeHas(s -> burning(s) || freeze && s.is(Blocks.WATER))) continue;
-                    for (int a=Math.max(cx*16,x-radius);a<=Math.min(cx*16+15,x+radius);a++)
-                        for (int b=Math.max(cz*16,z-radius);b<=Math.min(cz*16+15,z+radius);b++)
-                            for (int h=Math.max(cy*16,y-radius);h<=Math.min(cy*16+15,y+radius);h++) {
-                                var state=section.getBlockState(a&15,h&15,b&15);
-                                if (state.isAir() || cursor.set(a,h,b).distSqr(p)>radius*radius) continue;
-                                if (burning(state)) {
-                                    var at=cursor.immutable();
-                                    if (state.is(BlockTags.FIRE)) l.removeBlock(at,false);
-                                    else l.setBlockAndUpdate(at,state.setValue(BlockStateProperties.LIT,false));
-                                    l.sendParticles(ParticleTypes.CLOUD,a+.5,h+.5,b+.5,3,.2,.15,.2,.01);
-                                } else if (freeze && state.is(Blocks.WATER) && state.getFluidState().isSource()
-                                    && l.isEmptyBlock(cursor.above())) {
-                                    var at=cursor.immutable();
-                                    l.setBlockAndUpdate(at,Blocks.FROSTED_ICE.defaultBlockState());
-                                    l.scheduleTick(at,Blocks.FROSTED_ICE,100+l.random.nextInt(60));
-                                }
-                            }
-                }
+    static void cool(ServerLevel l,BlockPos p,double range,boolean freeze) {
+        int radius=(int)Math.min(60000000,range);
+        if (radius>256) {
+            for (var holder:l.getChunkSource().chunkMap.getChunks()) {
+                var pos=holder.getPos();
+                if (Math.abs(pos.getMiddleBlockX()-p.getX())<=radius+8 && Math.abs(pos.getMiddleBlockZ()-p.getZ())<=radius+8)
+                    coolChunk(l,p,radius,range,freeze,pos.x,pos.z);
             }
+            return;
+        }
+        for (int cx=(p.getX()-radius)>>4;cx<=(p.getX()+radius)>>4;cx++)
+            for (int cz=(p.getZ()-radius)>>4;cz<=(p.getZ()+radius)>>4;cz++)
+                coolChunk(l,p,radius,range,freeze,cx,cz);
     }
 
-    static void kindle(ServerLevel l,BlockPos p) {
-        if (!l.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
-        for (int i=0;i<18;i++) {
-            var at=p.offset(l.random.nextIntBetweenInclusive(-4,4),l.random.nextIntBetweenInclusive(-1,1),
-                l.random.nextIntBetweenInclusive(-4,4));
-            if (p.distSqr(at)>16 || !l.hasChunkAt(at) || !l.isEmptyBlock(at) || l.isRainingAt(at)) continue;
-            var fire=BaseFireBlock.getState(l,at);
-            if (fire.canSurvive(l,at)) { l.setBlockAndUpdate(at,fire); return; }
+    private static void coolChunk(ServerLevel l,BlockPos p,int radius,double range,boolean freeze,int cx,int cz) {
+        int x=p.getX(), y=p.getY(), z=p.getZ();
+        var cursor=new BlockPos.MutableBlockPos();
+        var chunk=l.getChunkSource().getChunkNow(cx,cz);
+        if (chunk==null) return;
+        int height=freeze?radius:radius/2;
+        for (int cy=Math.max(l.getMinSection(),(y-height)>>4);cy<=Math.min(l.getMaxSection()-1,(y+height)>>4);cy++) {
+            var section=chunk.getSection(l.getSectionIndexFromSectionY(cy));
+            if (section.hasOnlyAir() || !section.maybeHas(s -> burning(s) || freeze && s.is(Blocks.WATER))) continue;
+            for (int a=Math.max(cx*16,x-radius);a<=Math.min(cx*16+15,x+radius);a++)
+                for (int b=Math.max(cz*16,z-radius);b<=Math.min(cz*16+15,z+radius);b++)
+                    for (int h=Math.max(cy*16,y-height);h<=Math.min(cy*16+15,y+height);h++) {
+                        var state=section.getBlockState(a&15,h&15,b&15);
+                        if (state.isAir() || cursor.set(a,h,b).distSqr(p)+(freeze?0:3d*(h-y)*(h-y))>range*range) continue;
+                        if (burning(state)) {
+                            var at=cursor.immutable();
+                            if (state.is(BlockTags.FIRE)) l.removeBlock(at,false);
+                            else l.setBlockAndUpdate(at,state.setValue(BlockStateProperties.LIT,false));
+                            l.sendParticles(ParticleTypes.CLOUD,a+.5,h+.5,b+.5,3,.2,.15,.2,.01);
+                        } else if (freeze && state.is(Blocks.WATER) && state.getFluidState().isSource()
+                            && l.isEmptyBlock(cursor.above())) {
+                            var at=cursor.immutable();
+                            l.setBlockAndUpdate(at,Blocks.FROSTED_ICE.defaultBlockState());
+                            l.scheduleTick(at,Blocks.FROSTED_ICE,100+l.random.nextInt(60));
+                        }
+                    }
         }
     }
 

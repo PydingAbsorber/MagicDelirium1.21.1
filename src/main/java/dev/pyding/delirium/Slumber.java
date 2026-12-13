@@ -12,10 +12,10 @@ import static dev.pyding.delirium.Magic.*;
 
 final class Slumber {
     private static final String REST=ID+".rest", AI=ID+".pausedAI", SOURCE=ID+".sleeper";
-    static void lull(ServerLevel l,BlockPos p,LivingEntity e) {
-        if (e.hasEffect(SLEEP) || e.getPersistentData().getLong(REST)>l.getGameTime()) return;
+    static boolean lull(ServerLevel l,BlockPos p,LivingEntity e) {
+        if (e.hasEffect(SLEEP) || e.getPersistentData().getLong(REST)>l.getGameTime()) return false;
         Mycelium.effect(e,SLEEP,e instanceof Player?1800:3600,0);
-        if (!e.hasEffect(SLEEP)) return;
+        if (!e.hasEffect(SLEEP)) return false;
         e.getPersistentData().putLong(SOURCE,p.asLong());
         if (e instanceof Mob mob && !mob.isNoAi()) {
             mob.getNavigation().stop();
@@ -23,6 +23,7 @@ final class Slumber {
             mob.setNoAi(true);
             mob.getPersistentData().putBoolean(AI,true);
         }
+        return true;
     }
 
     static void wake(LivingDamageEvent.Post event) {

@@ -6,13 +6,11 @@ import net.minecraft.core.particles.*;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.*;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.animal.SnowGolem;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -25,9 +23,12 @@ import static dev.pyding.delirium.Magic.*;
 final class Mycelium extends BlockEntity {
     private static final String INFECTED = ID + ".infectedUntil";
     private long nextPower, nextTalk, nextAggro, nextWarning;
+    private long nextDebate, nextFx, retry;
+    private int moteDelay, replyVariant, turn;
+    private boolean alternate, initialized;
     private BlockPos partner;
     private long replyAt;
-    private Kind speaker;
+    private Mycelium partnerRoot;
     ItemStack infusion=ItemStack.EMPTY;
     int hits;
     boolean startSeed;
@@ -58,54 +59,117 @@ final class Mycelium extends BlockEntity {
 
     Mycelium(BlockPos p, BlockState s) { super(ROOT.get(), p, s); }
 
-    static void tell(Player player, Kind k, String key) {
-        String line = "voice." + k.id() + "." + key + (CLEAN.get() ? ".clean" : "");
-        if (player instanceof ServerPlayer viewer) PacketDistributor.sendToPlayer(viewer, new Whisper(line));
+    void sparkle(net.minecraft.world.level.Level level,Kind k) {
+        if (--moteDelay>0) return;
+        var r=level.random;
+        moteDelay=r.nextIntBetweenInclusive(40,100);
+        if (!initialized) { initialized=true; return; }
+        for (int i=0;i<2;i++) level.addParticle(Flourish.motes.get(k).get(),
+            worldPosition.getX()+.2+r.nextDouble()*.6,worldPosition.getY()+.48+r.nextDouble()*.34,
+            worldPosition.getZ()+.2+r.nextDouble()*.6,(r.nextDouble()-.5)*.023,.01,(r.nextDouble()-.5)*.023);
     }
 
-    private void speak(ServerLevel l, Kind k, String key) {
-        for (Player p : l.players()) if (p.distanceToSqr(worldPosition.getCenter()) <= 100) tell(p, k, key);
+    private static Whisper message(BlockPos pos,Kind k,String key,int variant) {
+        return new Whisper(pos.immutable(),"voice."+k.id()+"."+key+(variant==0?"":".alt")+(CLEAN.get()?".clean":""));
     }
 
-    private void talk(ServerLevel l, Kind k, long now) {
-        if (now < nextTalk || !l.hasNearbyAlivePlayer(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(), 10)) return;
-        nextTalk = now + 900 + l.random.nextInt(500);
-        int seen = 0;
-        Mycelium other = null;
-        for (BlockPos p : BlockPos.betweenClosed(worldPosition.offset(-3,-1,-3), worldPosition.offset(3,1,3))) {
-            if (l.getBlockState(p).getBlock() instanceof Cap cap && cap.kind != k
-                && l.getBlockEntity(p) instanceof Mycelium m && !m.asleep(l) && m.nextTalk <= now && m.replyAt == 0
-                && l.random.nextInt(++seen) == 0) other = m;
+    static void tell(Player player,BlockPos pos,Kind k,String key) {
+        if (player instanceof ServerPlayer viewer)
+            PacketDistributor.sendToPlayer(viewer,message(pos,k,key,player.getRandom().nextInt(2)));
+    }
+
+    private void say(ServerLevel l,Kind k,String key,int variant) {
+        var packet=message(worldPosition,k,key,variant);
+        for (var p:l.players()) if (p.distanceToSqr(worldPosition.getCenter())<=144)
+            PacketDistributor.sendToPlayer(p,packet);
+    }
+
+    private void speak(ServerLevel l,Kind k,String key) {
+        say(l,k,key,l.random.nextInt(2));
+    }
+
+    private void talk(ServerLevel l,Kind k,long now) {
+        if (replyAt!=0 || now<retry || now<nextDebate) return;
+        boolean nearby=false;
+        for (var pl:l.players()) if (pl.distanceToSqr(worldPosition.getCenter())<=100) {
+            nearby=true;
+            break;
         }
-        if (other == null) {
-            speak(l,k,"near");
+        if (!nearby) return;
+        var others=new ArrayList<Mycelium>();
+        Habitat.nearby(l,worldPosition,4,m -> {
+            if (m!=this && m.getBlockState().getBlock() instanceof Cap cap && cap.kind!=k
+                && !m.asleep(l) && m.replyAt==0 && now>=m.nextDebate) others.add(m);
+        });
+        if (others.isEmpty()) {
+            retry=now+80;
+            if (now>=nextTalk) {
+                speak(l,k,"near");
+                nextTalk=now+1300+l.random.nextInt(600);
+            }
+
             return;
         }
-        Kind b = ((Cap)other.getBlockState().getBlock()).kind;
-        Mycelium first = k.ordinal() < b.ordinal() ? this : other;
-        Mycelium second = first == this ? other : this;
-        Kind a = first == this ? k : b;
-        Kind z = first == this ? b : k;
-        other.nextTalk = nextTalk;
-        first.speak(l,a,"vs." + z.id());
-        second.partner = first.worldPosition;
-        second.speaker = a;
-        second.replyAt = now + 45;
+        var other=others.get(l.random.nextInt(others.size()));
+        Kind b=((Cap)other.getBlockState().getBlock()).kind;
+        Mycelium first=k.ordinal()<b.ordinal()?this:other;
+        Mycelium second=first==this?other:this;
+        Kind a=first==this?k:b, z=first==this?b:k;
+        int variant=first.alternate?1:0;
+        first.alternate=!first.alternate;
+        first.say(l,a,"vs."+z.id(),variant);
+        first.partner=second.worldPosition;
+        first.partnerRoot=second;
+        first.replyVariant=variant;
+        first.turn=1;
+        first.replyAt=now+81;
+        nextDebate=other.nextDebate=now+900+l.random.nextInt(500);
+        nextTalk=other.nextTalk=now+1500;
+    }
+
+    void fx(ServerLevel l,Kind kind,long now) {
+        if (now<nextFx) return;
+        nextFx=now+35;
+        Flourish.burst(l,worldPosition,kind);
+    }
+
+    static void stoke(ServerLevel l,BlockPos p) {
+        for(int x=(p.getX()-5)>>4;x<=(p.getX()+5)>>4;x++) for(int z=(p.getZ()-5)>>4;z<=(p.getZ()+5)>>4;z++) {
+            var chunk=l.getChunkSource().getChunkNow(x,z);
+            if(chunk==null) continue;
+            for(var be:chunk.getBlockEntities().values()) {
+                if(!(be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace)
+                    || be.isRemoved() || be.getBlockPos().distSqr(p)>25 || furnace.litTime>0
+                    || furnace.getItem(0).isEmpty() || !furnace.getItem(1).isEmpty()) continue;
+                furnace.litDuration=furnace.litTime=240;
+                var at=be.getBlockPos();
+                l.setBlockAndUpdate(at,be.getBlockState().setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT,true));
+                furnace.setChanged();
+                l.sendParticles(ParticleTypes.FLAME,at.getX()+.5,at.getY()+1,at.getZ()+.5,7,.2,.1,.2,.02);
+                return;
+            }
+        }
     }
 
     void pulse(ServerLevel l, BlockState s, Kind k) {
         long now = l.getGameTime();
         BlockPos p = worldPosition;
+        if (replyAt!=0 && now>=replyAt) {
+            if (l.hasChunkAt(partner) && l.getBlockEntity(partner)==partnerRoot
+                && partnerRoot.getBlockState().getBlock() instanceof Cap other) {
+                boolean mine=turn%2==0;
+                Kind who=mine?k:other.kind, to=mine?other.kind:k;
+                String suffix=turn<2?"":"."+(turn/2+1);
+                (mine?this:partnerRoot).say(l,who,"vs."+to.id()+suffix,replyVariant);
+                replyAt=++turn<6?now+81:0;
+            } else replyAt=0;
+            if (replyAt==0) partnerRoot=null;
+        }
         if (now<sleepingUntil) {
-            replyAt=0;
             if ((now+p.hashCode())%40==0) l.sendParticles(ParticleTypes.CLOUD,p.getX()+.5,p.getY()+1,p.getZ()+.5,1,0,0,0,.01);
             return;
         }
         if (startSeed) { startSeed=false; Habitat.grow(l,p,k); }
-        if (replyAt != 0 && now >= replyAt) {
-            if (l.getBlockState(partner).is(speaker.cap())) speak(l,k,"vs." + speaker.id());
-            replyAt = 0;
-        }
         if ((now + p.hashCode()) % 40 == 0) talk(l,k,now);
         if (s.getValue(Cap.AGE) < 2 || now < nextPower) return;
         nextPower=now+switch (k) {
@@ -117,7 +181,7 @@ final class Mycelium extends BlockEntity {
         };
         switch(k) {
             case CHILL -> Habitat.cool(l,p,8,true);
-            case WICK -> Habitat.kindle(l,p);
+            case WICK -> { if(l.random.nextInt(5)==0) stoke(l,p); }
             case DOZE -> Habitat.nearby(l,p,10,m -> { if (m!=this) m.lull(now); });
             case HICCUP -> Habitat.breath(l,p);
             default -> {}
@@ -140,7 +204,7 @@ final class Mycelium extends BlockEntity {
                 speak(l,k,"trigger");
                 l.setBlockAndUpdate(p, s.setValue(Cap.AGE, 0));
                 l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x,center.y,center.z,1,0,0,0,0);
-                l.playSound(null,p,SoundEvents.GENERIC_EXPLODE.value(),SoundSource.BLOCKS,2,1);
+                fx(l,k,now);
                 for (var e : crowd) {
                     // Flat health loss also skips absorption and hurt cooldown.
                     e.setHealth(Math.max(0, e.getHealth() - 16));
@@ -154,6 +218,10 @@ final class Mycelium extends BlockEntity {
                 Spores.burst(l,p,infusion,crowd);
             }
             case ZOMBIUM -> {
+                if (now>=nextAggro || crowd.size()>1 && now>=nextFx) {
+                    fx(l,k,now);
+                    nextFx=now+160;
+                }
                 Player victim = null;
                 if (now >= nextAggro) {
                     nextAggro = now + 160;
@@ -191,30 +259,35 @@ final class Mycelium extends BlockEntity {
                         Vec3 v = center.add(path.scale(i / 16.0));
                         l.sendParticles(ParticleTypes.ITEM_SLIME,v.x,v.y,v.z,3,.06,.06,.06,.01);
                     }
-                    l.playSound(null,p,SoundEvents.SLIME_SQUISH,SoundSource.BLOCKS,1,1);
+                    fx(l,k,now);
                     glue(e,100);
                     nextPower = now + 25;
                     break;
                 }
             }
+            case WICK -> {
+                crowd.removeIf(Entity::fireImmune);
+                crowd.sort(Comparator.comparingDouble(e->e.distanceToSqr(center)));
+                for (var target:crowd) {
+                    if (!Ember.launch(l,p,target)) continue;
+                    fx(l,k,now);
+                    break;
+                }
+            }
             default -> {
                 for (var e : crowd) switch (k) {
-                    case CHILL -> Spores.fireSnow(l,p,e);
+                    case CHILL -> { Spores.fireSnow(l,p,e); fx(l,k,now); }
                     case PUFF -> {
                         if (!e.onGround()) continue;
+                        fx(l,k,now);
                         e.setDeltaMovement(e.getDeltaMovement().multiply(1,0,1).add(0,1.34,0));
                         e.hurtMarked=true;
                         effect(e,MobEffects.SLOW_FALLING,75,0);
                     }
                     case PRICKLE -> { if (fast(e)) Thicket.sting(l,p,e,4); }
-                    case HICCUP -> hop(e,16);
-                    case DOZE -> Slumber.lull(l,p,e);
+                    case HICCUP -> { if (hop(e,16)) fx(l,k,now); }
+                    case DOZE -> { if (Slumber.lull(l,p,e)) fx(l,k,now); }
                     case MINT -> { if (Thicket.steal(l,p,e,this)) return; }
-                    case WICK -> {
-                        e.igniteForSeconds(6);
-                        if (e.hurt(l.damageSources().inFire(),4) && e instanceof SnowGolem && e.isDeadOrDying()
-                            && l.random.nextInt(5)==0) Habitat.grow(l,e.blockPosition(),k);
-                    }
                     default -> {}
                 }
             }
@@ -225,20 +298,22 @@ final class Mycelium extends BlockEntity {
         return e.isSprinting() || Math.hypot(e.getX()-e.xOld,e.getZ()-e.zOld)>.19 || e.getDeltaMovement().horizontalDistance()>.19;
     }
     static void glue(LivingEntity e, int ticks) {
+        e.getPersistentData().remove(Elixir.GLUE);
         effect(e,STUCK,ticks,0);
         effect(e,MobEffects.MOVEMENT_SLOWDOWN,ticks,4);
         e.setSprinting(false);
     }
     static void effect(LivingEntity e, Holder<MobEffect> effect, int ticks, int amp) {
-        e.addEffect(new MobEffectInstance(effect,ticks,amp));
+        if (ticks>0) e.addEffect(new MobEffectInstance(effect,ticks,amp));
     }
-    static void hop(LivingEntity e, int range) {
+    static boolean hop(LivingEntity e, int range) {
         var r = e.getRandom();
         for (int i=0;i<8;i++) {
             double x = e.getX()+r.nextIntBetweenInclusive(-range,range);
             double z = e.getZ()+r.nextIntBetweenInclusive(-range,range);
-            if (e.randomTeleport(x,e.getY()+1,z,true)) return;
+            if (e.randomTeleport(x,e.getY()+1,z,true)) return true;
         }
+        return false;
     }
 
     static void extendHypnosis(LivingDamageEvent.Post event) {

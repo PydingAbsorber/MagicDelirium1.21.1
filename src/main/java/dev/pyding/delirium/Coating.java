@@ -20,8 +20,11 @@ import static dev.pyding.delirium.Magic.*;
 @EventBusSubscriber(modid=ID,value=Dist.CLIENT)
 public final class Coating<T extends LivingEntity,M extends EntityModel<T>> extends RenderLayer<T,M> {
     @SubscribeEvent public static void waterColor(RegisterColorHandlersEvent.Block event) {
-        event.register((state,level,pos,tint) -> state.getValue(Kettle.STEP)==1 && level!=null && pos!=null
-            ? BiomeColors.getAverageWaterColor(level,pos) : -1, POT.get());
+        event.register((state,level,pos,tint) -> {
+            int step=state.getValue(Kettle.STEP);
+            if(step==1 && level!=null && pos!=null) return BiomeColors.getAverageWaterColor(level,pos);
+            return Kettle.tint(step);
+        }, POT.get());
     }
 
     private static final ModelPart SPIKE=spike();

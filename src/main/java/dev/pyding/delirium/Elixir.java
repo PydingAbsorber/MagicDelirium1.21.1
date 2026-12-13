@@ -23,14 +23,17 @@ final class Elixir extends Item {
     static final ResourceKey<DamageType> REFLECTION=ResourceKey.create(Registries.DAMAGE_TYPE,id("reflection"));
     final Kind kind;
     Elixir(Kind kind) {
-        super(new Properties().stacksTo(1).rarity(Rarity.RARE));
+        super(new Properties().stacksTo(16).component(Magic.STATS.get(),BrewStats.BASE).rarity(Rarity.RARE));
         this.kind = kind;
     }
     @Override public UseAnim getUseAnimation(ItemStack stack) { return Splash.color(kind)==0 ? UseAnim.DRINK : UseAnim.NONE; }
     @Override public int getUseDuration(ItemStack stack, LivingEntity living) { return 32; }
     @Override public InteractionResultHolder<ItemStack> use(Level l, Player p, InteractionHand hand) {
         int color=Splash.color(kind);
-        return color==0 ? ItemUtils.startUsingInstantly(l,p,hand) : Splash.toss(l,p,hand,color);
+        if (color==0) return ItemUtils.startUsingInstantly(l,p,hand);
+        var stack=p.getItemInHand(hand);
+        Splash.toss(l,p,stack,color);
+        return InteractionResultHolder.sidedSuccess(stack,l.isClientSide);
     }
     static final String WARD = "ward", SHARE = "share";
     private static final String ADDITIVE = "magicdelirium.finish";
@@ -52,48 +55,90 @@ final class Elixir extends Item {
             boolean wider=SHARE.equals(choice) && (Splash.color(kind)!=0 || kind==Kind.CHILL);
             tooltip.add(tr(wider ? "wider" : choice).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
         }
-        tooltip.add(tr("brief."+kind.id()).copy().withStyle(net.minecraft.ChatFormatting.AQUA));
+        tooltip.add(tr("tooltip."+kind.id()).copy().withStyle(net.minecraft.ChatFormatting.AQUA));
     }
 
     @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity e) {
         if (!(e instanceof Player p) || Splash.color(kind)!=0) return stack;
-        if (!level.isClientSide) {
-            String choice=finish(stack);
-            if (kind==Kind.CHILL) cool(level,p,SHARE.equals(choice)?26:20);
-            else apply(p);
-            if (WARD.equals(choice)) effect(p,MobEffects.ABSORPTION,1200,1);
-            if (SHARE.equals(choice) && kind!=Kind.CHILL) {
-                for (Player other : level.players()) {
-                    if (other!=p && other.isAlive() && !other.isSpectator() && p.distanceToSqr(other)<=36) apply(other);
-                }
-            }
-        }
-        return p.hasInfiniteMaterials() ? stack : new ItemStack(Items.GLASS_BOTTLE);
+        if (level.isClientSide) return stack;
+        drink(stack,p);
+        stack.consume(1,p);
+        return stack;
     }
 
-    private void cool(Level level, Player p, int radius) {
-        Habitat.cool((ServerLevel)level,p.blockPosition(),radius,false);
-        for (var target:level.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(radius),
-                e -> e.isAlive() && !e.isSpectator() && e.distanceToSqr(p)<=radius*radius)) {
+    private static final String COLD=ID+".cold", COLD_END=ID+".coldEnd";
+    static final String JUMPS=ID+".jumps", REFLECT=ID+".reflect", HEAL=ID+".heal",
+        SCAN=ID+".scan", GLOW=ID+".glow", GLUE=ID+".glue";
+
+    void drink(ItemStack stack,Player p) {
+        var level=(ServerLevel)p.level();
+        var stats=BrewStats.of(stack);
+        String choice=finish(stack);
+        boolean share=SHARE.equals(choice);
+        if (kind==Kind.CHILL) cool(level,p,stats.range(share?26:20),stats);
+        else apply(p,stats);
+        if (WARD.equals(choice)) effect(p,MobEffects.ABSORPTION,stats.ticks(1200),1);
+        if (share && kind!=Kind.CHILL) {
+            double radius=stats.range(6);
+            for (var other:level.players())
+                if (other!=p && other.isAlive() && !other.isSpectator() && inRange(other,p.position(),radius))
+                    apply(other,stats);
+        }
+    }
+
+    private static boolean inRange(LivingEntity e,net.minecraft.world.phys.Vec3 center,double radius) {
+        double dy=e.getY()-center.y;
+        return e.distanceToSqr(center)+3*dy*dy<=radius*radius;
+    }
+
+    static <T extends LivingEntity> java.util.List<T> nearby(ServerLevel level,Class<T> type,
+            net.minecraft.world.phys.Vec3 center,double radius,java.util.function.Predicate<T> valid) {
+        java.util.function.Predicate<T> filter=e->e.isAlive() && inRange(e,center,radius) && valid.test(e);
+        if (radius<=128) return level.getEntitiesOfClass(type,new net.minecraft.world.phys.AABB(center,center).inflate(radius,radius*.5,radius),filter);
+        // A large stat must not trigger a scan over billions of empty chunk coordinates.
+        var result=new java.util.ArrayList<T>();
+        for (var e:level.getAllEntities()) if (type.isInstance(e) && filter.test(type.cast(e))) result.add(type.cast(e));
+        return result;
+    }
+
+    private void cool(ServerLevel level,Player p,double radius,BrewStats stats) {
+        Habitat.cool(level,p.blockPosition(),radius,false);
+        for (var target:nearby(level,LivingEntity.class,p.position(),radius,e->!e.isSpectator())) {
             target.clearFire();
-            if (target instanceof Blaze) target.hurt(level.damageSources().indirectMagic(p,p),10);
+            if (target instanceof Blaze) target.hurt(level.damageSources().indirectMagic(p,p),stats.strength(10));
             if (target instanceof Player) {
-                effect(target,MobEffects.FIRE_RESISTANCE,1200,0);
-                effect(target,MobEffects.DAMAGE_RESISTANCE,1200,1);
+                effect(target,MobEffects.FIRE_RESISTANCE,stats.ticks(1200),0);
+                effect(target,MobEffects.DAMAGE_RESISTANCE,stats.ticks(1200),1);
+                target.getPersistentData().putFloat(COLD,stats.strength(1));
+                target.getPersistentData().putLong(COLD_END,level.getGameTime()+stats.ticks(1200));
             }
         }
     }
 
-    private void apply(Player p) {
+    private void apply(Player p,BrewStats stats) {
+        var data=p.getPersistentData();
         switch (kind) {
             case PUFF -> {
                 Lift.launch(p);
-                effect(p,MobEffects.SLOW_FALLING,400,0);
-                effect(p,SECOND_WIND,400,0);
+                int ticks=stats.ticks(400);
+                effect(p,MobEffects.SLOW_FALLING,ticks,0);
+                data.putInt(JUMPS,stats.power());
+                if (stats.power()>0) effect(p,SECOND_WIND,ticks,0);
+                else p.removeEffect(SECOND_WIND);
             }
-            case PRICKLE -> effect(p,MIRROR,1200,0);
-            case DOZE -> effect(p,DREAM,1200,0);
-            case MINT -> effect(p,RADAR,900,0);
+            case PRICKLE -> {
+                data.putDouble(REFLECT,Math.max(0,(4d+stats.power())/10));
+                effect(p,MIRROR,stats.ticks(1200),0);
+            }
+            case DOZE -> {
+                data.putFloat(HEAL,stats.strength(1));
+                effect(p,DREAM,stats.ticks(1200),0);
+            }
+            case MINT -> {
+                data.putDouble(SCAN,stats.range(20));
+                data.putInt(GLOW,Math.round(stats.strength(30)));
+                effect(p,RADAR,stats.ticks(900),0);
+            }
             default -> {}
         }
     }
@@ -128,16 +173,33 @@ final class Elixir extends Item {
                 m.setZza(0);
                 m.setXxa(0);
             }
-            e.setDeltaMovement(v.x*.18,falling?Math.min(-.35,v.y-.08):v.y,v.z*.18);
+            double drag=e.getPersistentData().contains(GLUE)?e.getPersistentData().getDouble(GLUE):.18;
+            e.setDeltaMovement(v.x*drag,falling?Math.min(-.35,v.y-.08):v.y,v.z*drag);
             if (falling && !e.level().isClientSide) e.hurtMarked=true;
         }
         if (!(e instanceof Player p) || !(p.level() instanceof ServerLevel l) || p.tickCount%20 != 0) return;
         if (p.hasEffect(DREAM) && p.isShiftKeyDown()) {
-            p.heal(1);
+            p.heal(p.getPersistentData().contains(HEAL)?p.getPersistentData().getFloat(HEAL):1);
             effect(p,MobEffects.INVISIBILITY,30,0);
         }
-        if (p.hasEffect(RADAR)) for (var mob : l.getEntitiesOfClass(Mob.class,p.getBoundingBox().inflate(20), m -> p.distanceToSqr(m)<=400))
-            effect(mob,MobEffects.GLOWING,30,0);
+        if (p.hasEffect(RADAR)) {
+            // Power controls how long the outline remains after leaving the scan.
+            var data=p.getPersistentData();
+            double radius=data.contains(SCAN)?data.getDouble(SCAN):20;
+            int ticks=data.contains(GLOW)?data.getInt(GLOW):30;
+            for (var mob:nearby(l,Mob.class,p.position(),radius,m->true)) effect(mob,MobEffects.GLOWING,ticks,0);
+        }
+    }
+
+    static void insulation(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof Player p) || !p.hasEffect(MobEffects.FIRE_RESISTANCE)) return;
+        var resistance=p.getEffect(MobEffects.DAMAGE_RESISTANCE);
+        var data=p.getPersistentData();
+        if (resistance==null || resistance.getAmplifier()!=1 || data.getLong(COLD_END)<=p.level().getGameTime()) return;
+        float factor=data.getFloat(COLD);
+        if (factor!=1) event.addReductionModifier(
+            net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.MOB_EFFECTS,
+            (container,amount)->Math.min(container.getNewDamage(),amount*factor));
     }
 
     static void reflect(LivingDamageEvent.Post event) {
@@ -146,6 +208,6 @@ final class Elixir extends Item {
         if (event.getEntity() instanceof Player p && !p.level().isClientSide && p.hasEffect(MIRROR)
             && event.getOriginalDamage()>0 && source.getEntity() instanceof LivingEntity attacker
             && attacker!=p && attacker.isAlive())
-            attacker.hurt(p.damageSources().source(REFLECTION,p),event.getOriginalDamage()*.5f);
+            attacker.hurt(p.damageSources().source(REFLECTION,p),event.getOriginalDamage()*(p.getPersistentData().contains(REFLECT)?p.getPersistentData().getFloat(REFLECT):.5f));
     }
 }

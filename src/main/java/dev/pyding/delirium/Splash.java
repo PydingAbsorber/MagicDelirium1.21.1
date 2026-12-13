@@ -32,8 +32,7 @@ final class Splash {
         };
     }
 
-    static InteractionResultHolder<ItemStack> toss(Level level, Player player, InteractionHand hand, int color) {
-        ItemStack stack = player.getItemInHand(hand);
+    static void toss(Level level,Player player,ItemStack stack,int color) {
         level.playSound(null, player.getX(),player.getY(),player.getZ(),SoundEvents.SPLASH_POTION_THROW,
             SoundSource.PLAYERS,.5f,.95f);
         if (!level.isClientSide) {
@@ -45,7 +44,6 @@ final class Splash {
             level.addFreshEntity(bottle);
         }
         stack.consume(1,player);
-        return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
     }
 
     static void impact(ProjectileImpactEvent event) {
@@ -56,13 +54,18 @@ final class Splash {
         if (hit instanceof BlockHitResult block) center=center.relative(block.getDirection(),.02);
         var owner=bottle.getOwner() instanceof Player player ? player : null;
         String finish=Elixir.finish(bottle.getItem());
-        if (owner!=null && Elixir.WARD.equals(finish)) effect(owner,MobEffects.ABSORPTION,1200,1);
-        burst(level,potion.kind,center,owner,Elixir.SHARE.equals(finish)?15:9);
+        var stats=BrewStats.of(bottle.getItem());
+        if (owner!=null && Elixir.WARD.equals(finish)) effect(owner,MobEffects.ABSORPTION,stats.ticks(1200),1);
+        burst(level,potion.kind,center,owner,Elixir.SHARE.equals(finish)?15:9,stats);
+        event.setCanceled(true);
+        level.playSound(null,center.x,center.y,center.z,SoundEvents.SPLASH_POTION_BREAK,SoundSource.NEUTRAL,.6f,1);
+        bottle.discard();
     }
 
-    static void burst(ServerLevel level,Kind kind,Vec3 center,Player owner,int radius) {
-        var mobs=level.getEntitiesOfClass(Mob.class,new AABB(center,center).inflate(radius),m -> {
-            if (!m.isAlive() || m.distanceToSqr(center)>radius*radius) return false;
+    static void burst(ServerLevel level,Kind kind,Vec3 center,Player owner,int baseRadius,BrewStats stats) {
+        double radius=stats.range(baseRadius);
+        Flourish.impact(level,kind,center,radius);
+        var mobs=Elixir.nearby(level,Mob.class,center,radius,m -> {
             if (kind==Kind.ZOMBIUM) return true;
             if (!(m instanceof Enemy) || (owner!=null && owner.isAlliedTo(m))) return false;
             if (kind==Kind.FUSE) return true;
@@ -75,28 +78,41 @@ final class Splash {
                 var mob=mobs.get(i);
                 var target=mobs.get((i+1)%mobs.size());
                 var old=mob.getExistingDataOrNull(Magic.FIGHT);
-                mob.setData(Magic.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+160,false));
+                mob.setData(Magic.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160),false,stats.strength(1)));
                 mob.setTarget(target);
             }
             return;
         }
         for (var mob:mobs) switch (kind) {
-            case SNOT -> glue(mob,200);
-            case FUSE -> {
-                mob.hurt(level.damageSources().indirectMagic(owner,owner),10);
-                mob.knockback(2,center.x-mob.getX(),center.z-mob.getZ());
+            case SNOT -> {
+                glue(mob,stats.ticks(200));
+                mob.getPersistentData().putDouble(Elixir.GLUE,Math.pow(.18,stats.strength(1)));
             }
-            case HICCUP -> { hop(mob,12); mob.setTarget(null); effect(mob,MobEffects.LEVITATION,60,0); }
+            case FUSE -> {
+                mob.hurt(level.damageSources().indirectMagic(owner,owner),stats.strength(10));
+                mob.knockback(stats.strength(2),center.x-mob.getX(),center.z-mob.getZ());
+            }
+            case HICCUP -> { hop(mob,Math.round(stats.strength(12))); mob.setTarget(null); effect(mob,MobEffects.LEVITATION,stats.ticks(60),0); }
             case WICK -> {
-                mob.igniteForSeconds(10);
-                mob.hurt(level.damageSources().indirectMagic(owner,owner),4);
-                if (owner!=null && owner.isAlive()) owner.heal(2);
+                mob.igniteForSeconds(stats.ticks(200)/20f);
+                mob.hurt(level.damageSources().indirectMagic(owner,owner),stats.strength(4));
+                Ember.scorch(mob,stats.ticks(200),stats.power());
             }
             default -> {}
         }
     }
 
-    record Fight(LivingEntity target, LivingEntity previous, long end, boolean hypnosis) {
+    static void power(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof Mob) || !(event.getSource().getEntity() instanceof Mob attacker)) return;
+        var fight=attacker.getExistingDataOrNull(Magic.FIGHT);
+        if (fight!=null && !fight.hypnosis && fight.target==event.getEntity() && fight.end>attacker.level().getGameTime())
+            event.setAmount(event.getAmount()*fight.multiplier);
+    }
+
+    record Fight(LivingEntity target,LivingEntity previous,long end,boolean hypnosis,float multiplier) {
+        Fight(LivingEntity target,LivingEntity previous,long end,boolean hypnosis) {
+            this(target,previous,end,hypnosis,1);
+        }
         void tick(Mob mob) {
             long remaining=end-mob.level().getGameTime();
             boolean lost=target==null || !target.isAlive() || target.level()!=mob.level()

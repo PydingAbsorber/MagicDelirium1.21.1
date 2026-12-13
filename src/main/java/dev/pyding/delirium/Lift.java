@@ -25,7 +25,11 @@ record Lift() implements CustomPacketPayload {
 
     static void again(Player p) {
         if (p.isAlive() && !p.onGround() && !p.isPassenger() && !p.isInWaterOrBubble() && !p.isInLava()
-            && !p.getAbilities().flying && p.hasEffect(MobEffects.SLOW_FALLING) && p.removeEffect(Magic.SECOND_WIND))
+            && !p.getAbilities().flying && p.hasEffect(MobEffects.SLOW_FALLING) && p.hasEffect(Magic.SECOND_WIND)) {
+            int left=p.getPersistentData().getInt(Elixir.JUMPS)-1;
+            if (left<=0) p.removeEffect(Magic.SECOND_WIND);
+            else p.getPersistentData().putInt(Elixir.JUMPS,left);
             launch(p);
+        }
     }
 }

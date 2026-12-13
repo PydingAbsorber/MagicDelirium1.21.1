@@ -55,15 +55,17 @@ final class Cap extends Block implements EntityBlock, SimpleWaterloggedBlock {
     }
     @Override public BlockEntity newBlockEntity(BlockPos p, BlockState s) { return new Mycelium(p, s); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level l, BlockState s, BlockEntityType<T> type) {
-        return l.isClientSide || type != Magic.ROOT.get() ? null :
+        if (type!=Magic.ROOT.get()) return null;
+        if (l.isClientSide) return (world,p,state,be) -> ((Mycelium)be).sparkle(world,kind);
+        return
             (world, p, state, be) -> ((Mycelium)be).pulse((ServerLevel)world, state, kind);
     }
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player player, BlockHitResult hit) {
-        if (l instanceof ServerLevel server && l.getBlockEntity(p) instanceof Mycelium root && !root.asleep(server)) Mycelium.tell(player, kind, "touch");
+        if (l instanceof ServerLevel server && l.getBlockEntity(p) instanceof Mycelium root && !root.asleep(server)) Mycelium.tell(player, p, kind, "touch");
         return InteractionResult.sidedSuccess(l.isClientSide);
     }
     @Override public BlockState playerWillDestroy(Level l, BlockPos p, BlockState s, Player player) {
-        if (!l.isClientSide) Mycelium.tell(player, kind, "break");
+        if (!l.isClientSide) Mycelium.tell(player, p, kind, "break");
         return super.playerWillDestroy(l,p,s,player);
     }
 }

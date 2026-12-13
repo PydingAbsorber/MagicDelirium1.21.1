@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 group = 'dev.pyding'
-version = '1.3.3'
+version = '1.6.0'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
     version = '21.1.267'
@@ -40,7 +40,13 @@ tasks.register('checkResources') {
             }
             caps.findAll { it != cap }.each { other ->
                 def key = "md.voice.${cap}.vs.${other}".toString()
-                langs.each { lang -> assert lang[key] && lang[key + '.clean'] }
+                langs.each { lang ->
+                    [key, key + '.2', key + '.3'].each { turn ->
+                        assert lang[turn] && lang[turn + '.clean']
+                        assert lang[turn + '.alt'] && lang[turn + '.alt.clean']
+                        assert lang[turn] != lang[turn + '.alt']
+                    }
+                }
             }
         }
     }
@@ -55,7 +61,7 @@ repositories {
     }
 }
 dependencies {
-    runtimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.21.2.313'
+    implementation 'mezz.jei:jei-1.21.1-neoforge:19.21.2.313'
 }
 
 

@@ -8,29 +8,36 @@ import net.minecraft.resources.ResourceKey;
 import static net.minecraft.world.level.biome.Biomes.*;
 
 enum Kind {
-    ZOMBIUM(DARK_FOREST, .7f, .8f, Items.FERMENTED_SPIDER_EYE, 3, 7, 1, 6, 4, 9),
-    SNOT(SWAMP, .8f, .9f, Items.SLIME_BALL, 4, 5),
-    FUSE(DRIPSTONE_CAVES, .8f, .4f, Items.GUNPOWDER, 9, 3, 0, 5),
-    CHILL(SNOWY_PLAINS, 0, .5f, Items.SNOWBALL, 1, 9),
-    PUFF(WINDSWEPT_HILLS, .2f, .3f, Items.FEATHER, 6, 8),
-    PRICKLE(JUNGLE, .95f, .9f, Items.AMETHYST_SHARD, 8, 3, 7, 0),
-    HICCUP(WARPED_FOREST, 2, 0, Items.ENDER_PEARL, 4, 0, 3, 9, 1, 7),
-    DOZE(FLOWER_FOREST, .7f, .8f, Items.HONEYCOMB, 0, 4, 5, 1),
-    MINT(BADLANDS, 2, 0, Items.GOLD_NUGGET, 5, 6, 2, 4),
-    WICK(CRIMSON_FOREST, 2, 0, Items.BLAZE_POWDER, 2, 1, 8, 6, 3, 0);
+    ZOMBIUM(DARK_FOREST, .7f, .8f, 1, 1, -1, Items.FERMENTED_SPIDER_EYE, Items.ROTTEN_FLESH, Items.BONE, Items.POPPY),
+    SNOT(SWAMP, .8f, .9f, 0, -1, 2, Items.SLIME_BALL, Items.WHEAT, Items.SUGAR, Items.KELP),
+    FUSE(DRIPSTONE_CAVES, .8f, .4f, 3, 0, -2, Items.GUNPOWDER, Items.COPPER_INGOT, Items.QUARTZ, Items.FLINT),
+    CHILL(SNOWY_PLAINS, 0, .5f, -1, 0, 2, Items.SNOWBALL, Items.CLAY_BALL, Items.COAL, Items.BLUE_ORCHID),
+    PUFF(WINDSWEPT_HILLS, .2f, .3f, -1, 3, 0, Items.FEATHER, Items.SUGAR, Items.DANDELION, Items.WHITE_WOOL),
+    PRICKLE(JUNGLE, .95f, .9f, 2, -1, 0, Items.AMETHYST_SHARD, Items.IRON_INGOT, Items.CACTUS, Items.OBSIDIAN),
+    HICCUP(WARPED_FOREST, 2, 0, 0, 2, -1, Items.ENDER_PEARL, Items.POPPED_CHORUS_FRUIT, Items.LAPIS_LAZULI, Items.PURPLE_DYE),
+    DOZE(FLOWER_FOREST, .7f, .8f, 0, 0, 1, Items.HONEYCOMB, Items.WHITE_WOOL, Items.POPPY, Items.SWEET_BERRIES),
+    MINT(BADLANDS, 2, 0, 1, 0, 0, Items.GOLD_NUGGET, Items.CARROT, Items.AMETHYST_SHARD, Items.SPIDER_EYE),
+    WICK(CRIMSON_FOREST, 2, 0, 2, 0, -1, Items.BLAZE_POWDER, Items.CHARCOAL, Items.MAGMA_CREAM, Items.BRICK);
 
     final ResourceKey<Biome> home;
     final float temperature, humidity;
-    final Item ingredient;
-    // Each pair sits opposite each other on a rotatable ritual square.
-    final int[] pattern;
+    final Item[] ingredients;
+    final int[] base;
 
-    Kind(ResourceKey<Biome> home, float temperature, float humidity, Item ingredient, int... pattern) {
+    Kind(ResourceKey<Biome> home, float temperature, float humidity, int power, int radius, int duration, Item... ingredients) {
         this.home = home;
         this.temperature = temperature;
         this.humidity = humidity;
-        this.ingredient = ingredient;
-        this.pattern = pattern;
+        this.ingredients = ingredients;
+        base = new int[]{power, radius, duration};
+    }
+
+    boolean wool(int slot) { return this==PUFF && slot==3; }
+    net.minecraft.network.chat.Component ingredientName(int slot) {
+        return wool(slot)?Magic.tr("wool"):ingredients[slot].getDescription();
+    }
+    boolean accepts(int slot,ItemStack stack) {
+        return wool(slot)?stack.is(net.minecraft.tags.ItemTags.WOOL):stack.is(ingredients[slot]);
     }
 
     boolean fits(Holder<Biome> biome) {

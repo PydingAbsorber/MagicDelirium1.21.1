@@ -7,247 +7,310 @@
       "model": "magicdelirium:block/kettle_water"
     },
     "step=2": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=3": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=4": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=5": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=6": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=7": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=8": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=9": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=10": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=11": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=12": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=13": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=14": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=15": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=16": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=17": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=18": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=19": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=20": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=21": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=22": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=23": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=24": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=25": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=26": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=27": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=28": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=29": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=30": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=31": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=32": {
-      "model": "magicdelirium:block/kettle_mix"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=33": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=34": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=35": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=36": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=37": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=38": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=39": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=40": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=41": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=42": {
-      "model": "magicdelirium:block/kettle_boil"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=43": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=44": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=45": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=46": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=47": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=48": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=49": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=50": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=51": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=52": {
-      "model": "magicdelirium:block/kettle_hot"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=53": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=54": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=55": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=56": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=57": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=58": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=59": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=60": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=61": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=62": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=63": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=64": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=65": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=66": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=67": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=68": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=69": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=70": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=71": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=72": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=73": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=74": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=75": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=76": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=77": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=78": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=79": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=80": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=81": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
     },
     "step=82": {
-      "model": "magicdelirium:block/kettle_done"
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=83": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=84": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=85": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=86": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=87": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=88": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=89": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=90": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=91": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=92": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=93": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=94": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=95": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=96": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=97": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=98": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=99": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=100": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=101": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=102": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=103": {
+      "model": "magicdelirium:block/kettle_water"
     }
   }
 }

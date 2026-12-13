@@ -1,0 +1,74 @@
+{
+  "zombium": {
+    "subtitle": "md.subtitle.zombium",
+    "sounds": [
+      "magicdelirium:zombium"
+    ]
+  },
+  "snot": {
+    "subtitle": "md.subtitle.snot",
+    "sounds": [
+      "magicdelirium:snot"
+    ]
+  },
+  "fuse": {
+    "subtitle": "md.subtitle.fuse",
+    "sounds": [
+      "magicdelirium:fuse"
+    ]
+  },
+  "chill": {
+    "subtitle": "md.subtitle.chill",
+    "sounds": [
+      "magicdelirium:chill"
+    ]
+  },
+  "puff": {
+    "subtitle": "md.subtitle.puff",
+    "sounds": [
+      "magicdelirium:puff"
+    ]
+  },
+  "prickle": {
+    "subtitle": "md.subtitle.prickle",
+    "sounds": [
+      "magicdelirium:prickle"
+    ]
+  },
+  "hiccup": {
+    "subtitle": "md.subtitle.hiccup",
+    "sounds": [
+      "magicdelirium:hiccup"
+    ]
+  },
+  "doze": {
+    "subtitle": "md.subtitle.doze",
+    "sounds": [
+      "magicdelirium:doze"
+    ]
+  },
+  "mint": {
+    "subtitle": "md.subtitle.mint",
+    "sounds": [
+      "magicdelirium:mint"
+    ]
+  },
+  "wick": {
+    "subtitle": "md.subtitle.wick",
+    "sounds": [
+      "magicdelirium:wick"
+    ]
+  },
+  "journal_open": {
+    "subtitle": "md.subtitle.journal_open",
+    "sounds": [
+      "magicdelirium:journal_open"
+    ]
+  },
+  "wick_pop": {
+    "subtitle": "md.subtitle.wick_pop",
+    "sounds": [
+      "magicdelirium:wick_pop"
+    ]
+  }
+}

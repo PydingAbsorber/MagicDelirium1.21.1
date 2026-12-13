@@ -16,12 +16,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 import static dev.pyding.delirium.Magic.*;
 
-final class Kettle extends Block {
+final class Kettle extends Block implements EntityBlock {
     // Keep existing saves: 0 empty, 1 water, 2..11 steeping, 12..21 bottled once.
-    private static final int CAP=2, READY=12, BASE=22, STIR=23, SIMMER=33, FINISH=43,
-        DOUBLE=53, WARD=63, SHARE=73;
-    static final IntegerProperty STEP = IntegerProperty.create("step",0,82);
-    static final int[] X = {0,0,4,-4,4,-4}, Z = {-4,4,0,0,-4,4};
+    private static final int CAP=2, READY=12, LEGACY=22, SECOND=23, SIMMER=33, FINISH=43,
+        THIRD=83, FOURTH=93, SEW=103;
+    private static final int[] COLORS={0xd22b58,0x83c837,0xe8a129,0x63d8ff,0xff92d2,0x22ae71,0x7936d6,0xc371ff,0xffd53c,0xf24a16};
+    private static int index(int step) { return (step<LEGACY?step-CAP:step-SECOND)%10; }
+    static int tint(int step) {
+        if(step==SEW || step==LEGACY) return 0x964cb0;
+        return step<CAP?-1:COLORS[index(step)];
+    }
+    @Override public Stitching newBlockEntity(BlockPos pos,BlockState state) { return new Stitching(pos,state); }
+    static final IntegerProperty STEP = IntegerProperty.create("step",0,SEW);
     Kettle() { super(Properties.ofFullCopy(Blocks.CAULDRON)); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(STEP); }
     @Override protected VoxelShape getShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, CollisionContext c) {
@@ -29,7 +35,7 @@ final class Kettle extends Block {
     }
     private static boolean hot(Level l, BlockPos p) {
         var fire = l.getBlockState(p.below());
-        return fire.is(BlockTags.FIRE) || CampfireBlock.isLitCampfire(fire);
+        return fire.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || fire.is(BlockTags.FIRE) || CampfireBlock.isLitCampfire(fire);
     }
     @Override public void animateTick(BlockState s, Level l, BlockPos p, RandomSource r) {
         int step=s.getValue(STEP);
@@ -38,40 +44,33 @@ final class Kettle extends Block {
         l.addParticle(particle,p.getX()+.25+r.nextDouble()*.5,p.getY()+.97,p.getZ()+.25+r.nextDouble()*.5,0,.03,0);
     }
 
-    private static BlockPos slot(BlockPos center, int index, Rotation rotation) {
-        return center.offset(new BlockPos(X[index],0,Z[index]).rotate(rotation));
+    @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,
+                                       net.minecraft.world.entity.LivingEntity placer,ItemStack stack) {
+        if (!level.isClientSide) level.blockEvent(pos,this,1,0);
     }
 
-    // Pick the most complete rotation, so the first planting sets the player's orientation.
-    private static boolean aligned(ServerLevel l, BlockPos p, Kind k, Player player) {
-        int best=-1;
-        Rotation chosen=Rotation.NONE;
-        for (Rotation rotation : Rotation.values()) {
-            int found=0;
-            for (int i=0;i<k.pattern.length;i++)
-                if (l.getBlockState(slot(p,i,rotation)).is(CAPS.get(k.pattern[i]).get())) found++;
-            if (found==k.pattern.length) return true;
-            if (found>best) { best=found; chosen=rotation; }
-        }
-        for (int i=0;i<k.pattern.length;i++) {
-            var at=slot(p,i,chosen);
-            Cap need=CAPS.get(k.pattern[i]).get();
-            if (l.getBlockState(at).is(need)) continue;
-            for (int j=0;j<24;j++) {
-                double t=j/24.0;
-                l.sendParticles(ParticleTypes.END_ROD,p.getX()+.5+(at.getX()-p.getX())*t,
-                    p.getY()+1.2, p.getZ()+.5+(at.getZ()-p.getZ())*t,1,0,0,0,0);
-            }
-            l.sendParticles(ParticleTypes.HAPPY_VILLAGER,at.getX()+.5,at.getY()+.45,at.getZ()+.5,40,.19,.3,.19,.01);
-            hint(player,"missing",need.getName());
-            break;
-        }
-        return false;
+    @Override protected boolean triggerEvent(BlockState state,Level level,BlockPos pos,int id,int data) {
+        if(id!=1) return super.triggerEvent(state,level,pos,id,data);
+        if(level.isClientSide) FieldOutline.show(pos);
+        return true;
+    }
+
+    static void inspect(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getEntity().isShiftKeyDown() || !event.getLevel().getBlockState(event.getPos()).is(POT.get())) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (event.getLevel().isClientSide) FieldBook.inspect(event.getPos());
+    }
+
+    @Override public void appendHoverText(ItemStack stack,Item.TooltipContext context,
+            java.util.List<net.minecraft.network.chat.Component> lines,TooltipFlag flag) {
+        lines.add(tr("field.inspect").copy().withStyle(net.minecraft.ChatFormatting.GREEN));
     }
 
     @Override protected void tick(BlockState s, ServerLevel l, BlockPos p, RandomSource r) {
         int step=s.getValue(STEP);
-        if (step<SIMMER || step>=FINISH || !hot(l,p)) return;
+        if (step<SIMMER || step>=FINISH) return;
+        if (!hot(l,p)) { l.scheduleTick(p,this,20); return; }
         update(l,p,s,step+FINISH-SIMMER);
         l.sendParticles(ParticleTypes.END_ROD,p.getX()+.5,p.getY()+1,p.getZ()+.5,24,.25,.15,.25,.04);
     }
@@ -81,73 +80,120 @@ final class Kettle extends Block {
         l.playSound(null,p,net.minecraft.sounds.SoundEvents.BREWING_STAND_BREW,net.minecraft.sounds.SoundSource.BLOCKS,1,1);
     }
 
-    @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState s, Level level, BlockPos p,
-                                                        Player player, InteractionHand hand, BlockHitResult hit) {
+    @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState s,Level level,BlockPos p,
+                                                        Player player,InteractionHand hand,BlockHitResult hit) {
         if (!(level instanceof ServerLevel l)) return ItemInteractionResult.SUCCESS;
-        int step=s.getValue(STEP);
-        if (step==0) {
+        if(s.getValue(STEP)==0) {
             if (!stack.is(Items.WATER_BUCKET)) return hint(player,"water");
             player.setItemInHand(hand,ItemUtils.createFilledResult(stack,player,new ItemStack(Items.BUCKET)));
             update(l,p,s,1);
-            return hint(player,"wart");
+            return hint(player,"cap");
         }
-        if (step==1 || step==BASE) {
+        return add(l,p,s,stack,player,hand);
+    }
+
+    @Override protected void entityInside(BlockState state,Level level,BlockPos p,net.minecraft.world.entity.Entity e) {
+        if(!(level instanceof ServerLevel l) || !(e instanceof net.minecraft.world.entity.item.ItemEntity item)
+            || !e.isAlive() || state.getValue(STEP)==0 || e.getY()<p.getY()+.2
+            || Math.abs(e.getX()-p.getX()-.5)>.38 || Math.abs(e.getZ()-p.getZ()-.5)>.38) return;
+        var stack=item.getItem().copy();
+        if(stack.isEmpty() || stack.is(Items.GLASS_BOTTLE) || !hot(l,p)) return;
+        add(l,p,state,stack,null,null);
+        if(stack.isEmpty()) item.discard();
+        else if(stack.getCount()!=item.getItem().getCount()) item.setItem(stack);
+    }
+
+    @Override protected void onRemove(BlockState state,Level l,BlockPos p,BlockState next,boolean moving) {
+        if(!l.isClientSide && !next.is(this) && state.getValue(STEP)==SEW && l.getBlockEntity(p) instanceof Stitching craft)
+            craft.refund(stack->popResource(l,p,stack));
+        super.onRemove(state,l,p,next,moving);
+    }
+
+    private static void give(ServerLevel l,BlockPos p,Player player,ItemStack result) {
+        if(player==null) popResource(l,p.above(),result);
+        else player.getInventory().placeItemBackInInventory(result);
+    }
+
+    private static final int[] ORDER={CAP,SECOND,THIRD,FOURTH,SIMMER};
+    private ItemInteractionResult add(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,InteractionHand hand) {
+        int step=s.getValue(STEP);
+        boolean start=step==1 || step==LEGACY;
+        if(step==SEW || start && (stack.is(Items.LEATHER) || stack.is(Items.STRING)))
+            return stitch(l,p,s,stack,player);
+        if(start) {
             if (!hot(l,p)) return hint(player,"heat");
-            if (step==1) {
-                if (!stack.is(Items.NETHER_WART)) return hint(player,"wart");
-                stack.consume(1,player);
-                update(l,p,s,BASE);
-                return hint(player,"cap");
-            }
             if (!(stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof Cap cap)) return hint(player,"cap");
             stack.consume(1,player);
             update(l,p,s,CAP+cap.kind.ordinal());
-            return hint(player,"need",cap.kind.ingredient.getDescription());
+            return hint(player,"need",cap.kind.ingredientName(0));
         }
-        int index=step<BASE ? (step-CAP)%10 : (step-STIR)%10;
+        int index=index(step),stage=step-index;
         Kind k=Kind.values()[index];
-        int stage=step-index;
-        if (stage==READY || stage>=DOUBLE) {
-            if (!stack.is(Items.GLASS_BOTTLE)) return hint(player,"bottle");
-            var drink=k.brew().bottle(stage==WARD ? Elixir.WARD : stage==SHARE ? Elixir.SHARE : "");
-            player.setItemInHand(hand,ItemUtils.createFilledResult(stack,player,drink));
-            update(l,p,s,stage==DOUBLE ? READY+index : 0);
-            return stage==DOUBLE ? hint(player,"another") : ItemInteractionResult.CONSUME;
+        // Also drain old saved kettles that had already received a finishing ingredient.
+        if(stage==READY || stage>=FINISH && stage<THIRD) {
+            if(player==null || !stack.is(Items.GLASS_BOTTLE)) return hint(player,"bottle");
+            var drink=k.brew().bottle("");
+            drink.set(STATS.get(),MushroomField.scan(l,p).stats());
+            stack.shrink(1);
+            player.setItemInHand(hand,drink);
+            if(!stack.isEmpty()) give(l,p,player,stack);
+            update(l,p,s,0);
+            return ItemInteractionResult.CONSUME;
         }
-        if (stack.isEmpty() && player.isShiftKeyDown() && (stage==CAP || stage==STIR)) {
-            popResource(l,p,new ItemStack(k.cap()));
-            if (stage==STIR) popResource(l,p,new ItemStack(k.ingredient));
-            update(l,p,s,BASE);
-            return hint(player,"cap");
-        }
-        if (!hot(l,p)) return hint(player,"heat");
-        if (stage==CAP) {
-            if (!stack.is(k.ingredient)) return hint(player,"need",k.ingredient.getDescription());
+        for(int i=0;i<4;i++) if(stage==ORDER[i]) {
+            if(stack.isEmpty()) {
+                give(l,p,player,new ItemStack(k.cap()));
+                for(int j=0;j<i;j++) give(l,p,player,new ItemStack(k.ingredients[j]));
+                update(l,p,s,1);
+                return hint(player,"cap");
+            }
+            if(!hot(l,p)) return hint(player,"heat");
+            if(!k.accepts(i,stack)) return hint(player,"need",k.ingredientName(i));
             stack.consume(1,player);
-            update(l,p,s,STIR+index);
-            return hint(player,"stir");
-        }
-        if (stage==STIR) {
-            if (!stack.is(Items.STICK)) return hint(player,"stir");
-            if (!aligned(l,p,k,player)) return ItemInteractionResult.CONSUME;
-            update(l,p,s,SIMMER+index);
+            update(l,p,s,ORDER[i+1]+index);
+            if(i<3) return hint(player,"need",k.ingredientName(i+1));
             l.scheduleTick(p,this,120);
             return hint(player,"wait");
         }
-        if (stage==SIMMER) {
-            if (!l.getBlockTicks().hasScheduledTick(p,this)) l.scheduleTick(p,this,120);
-            return hint(player,"wait");
-        }
-        int finish=stack.is(Items.REDSTONE) ? DOUBLE : stack.is(Items.GLOWSTONE_DUST) ? WARD
-            : stack.is(Items.DRAGON_BREATH) ? SHARE : 0;
-        if (finish==0) return hint(player,"finish");
-        if (finish==SHARE) player.setItemInHand(hand,ItemUtils.createFilledResult(stack,player,new ItemStack(Items.GLASS_BOTTLE)));
-        else stack.consume(1,player);
-        update(l,p,s,finish+index);
-        return hint(player,"bottle");
+        if(!hot(l,p)) return hint(player,"heat");
+        if(!l.getBlockTicks().hasScheduledTick(p,this)) l.scheduleTick(p,this,120);
+        return hint(player,"wait");
     }
-    private static ItemInteractionResult hint(Player player, String key, Object... args) {
-        player.displayClientMessage(tr(key,args),true);
+
+    private static ItemInteractionResult stitch(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
+        if(!(l.getBlockEntity(p) instanceof Stitching c)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if(stack.isEmpty()) {
+            c.refund(item->give(l,p,player,item));
+            update(l,p,s,1);
+            return hint(player,"cap");
+        }
+        if(!hot(l,p)) return hint(player,"heat");
+        Kind cap=stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof Cap b ? b.kind:null;
+        int leather=stack.is(Items.LEATHER)?Math.min(16-c.leather,stack.getCount()):0;
+        int thread=stack.is(Items.STRING)?Math.min(8-c.thread,stack.getCount()):0;
+        if(cap!=null && (c.caps.contains(cap) || c.caps.size()==3)) return hint(player,"distinct");
+        if(cap==null && leather+thread==0) return hint(player,"sewing",c.leather,c.thread,c.caps.size());
+        boolean done=c.leather+leather==16 && c.thread+thread==8 && c.caps.size()+(cap==null?0:1)==3;
+        if(done || s.getValue(STEP)!=SEW) {
+            var stats=MushroomField.scan(l,p).stats();
+            if(stats.power()<30 || stats.radius()<30 || stats.duration()<30) return hint(player,"weak");
+        }
+        stack.consume(cap!=null?1:leather+thread,player);
+        c.leather+=leather;
+        c.thread+=thread;
+        if(cap!=null) c.caps.add(cap);
+        c.setChanged();
+        if(done) {
+            c.clear();
+            update(l,p,s,0);
+            give(l,p,player,new ItemStack(BELT.get()));
+            return hint(player,"sewn");
+        }
+        update(l,p,s,SEW);
+        return hint(player,"sewing",c.leather,c.thread,c.caps.size());
+    }
+    private static ItemInteractionResult hint(Player player,String key,Object... args) {
+        if(player!=null) player.displayClientMessage(tr(key,args),true);
         return ItemInteractionResult.CONSUME;
     }
 }
