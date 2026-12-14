@@ -86,9 +86,9 @@ public final class FieldBook extends Screen {
         pose.pushPose();
         pose.translate(width*.5,height*.5,0);
         pose.scale(scale,scale,1);
-        float t=Math.min(1,(Util.getMillis()-opened)/580f);
+        float t=Math.min(1,(Util.getMillis()-opened)/700f);
         float turn=Math.max(0,1-(Util.getMillis()-turned)/165f);
-        pose.mulPose(Axis.ZP.rotationDegrees(-1.2f*(1-t)+turn*1.4f));
+        if (t>=.45f) pose.mulPose(Axis.ZP.rotationDegrees(-1.2f*(1-t)+turn*1.4f));
         pose.translate(-196,-120,0);
         if (t<.45f) {
             cover(g,Math.min(1,1.6f-t*3.55f));
@@ -124,10 +124,12 @@ public final class FieldBook extends Screen {
     private void cover(GuiGraphics g,float factor) {
         var pose=g.pose();
         pose.pushPose();
-        pose.translate(196,0,0);
-        pose.translate(0,4,0);
-        pose.scale(factor*.965f,.965f,1);
-        g.blit(id("textures/gui/cover.png"),0,0,0,0,196,H,196,H);
+        // Snap the closed cover to whole screen pixels before the page turns.
+        float pixels=scale*(float)minecraft.getWindow().getGuiScale();
+        float unit=Math.max(1,(int)(6*pixels))/pixels;
+        pose.translate(196,120-20*unit,0);
+        pose.scale(factor*unit,unit,1);
+        g.blit(id("textures/gui/cover.png"),0,0,0,0,32,40,32,40);
         pose.popPose();
     }
 
@@ -182,8 +184,8 @@ public final class FieldBook extends Screen {
     private void mushroom(GuiGraphics g,Kind k) {
         title(g,k.cap().getName(),104);
         title(g,tr("behavior"),287);
-        g.blit(id("textures/gui/specimen.png"),45,43,0,0,118,83,118,83);
-        icon(g,k.cap(),69,47,70);
+        g.blit(id("textures/gui/specimen.png"),62,43,84,84,0f,0f,64,64,64,64);
+        icon(g,k.cap(),77,48,54);
         center(g,tr("where"),104,132,GREEN);
         paragraph(g,tr("habitat."+k.id()),28,148,153);
         int row=paragraph(g,tr("trait."+k.id()),212,46,151);

@@ -19,11 +19,14 @@ import static dev.pyding.delirium.Magic.*;
 public final class Dialogue {
     private static final class Line {
         final String key;
-        final long until;
+        long until;
         double x,y;
         long last;
+        long replyAt;
 
         Line(String key,long until) { this.key=key; this.until=until; }
+
+        boolean command() { return key.startsWith("voice.zombium.command"); }
 
         void move(double tx,double ty,long time) {
             double dt=(time-last)*1e-9;
@@ -42,6 +45,8 @@ public final class Dialogue {
         if (level==null) return;
         if (world!=level) lines.clear();
         world=level;
+        var current=lines.get(message.pos());
+        if (current!=null && current.command() && current.until>level.getGameTime()) return;
         if (lines.size()>=12) lines.remove(lines.keySet().iterator().next());
         lines.put(message.pos(),new Line(message.key(),level.getGameTime()+80));
     }
@@ -68,6 +73,13 @@ public final class Dialogue {
         long time=System.nanoTime();
         var occupied=new ArrayList<int[]>();
         lines.forEach((pos,line)->{
+            if (line.replyAt>0 && now>=line.replyAt) {
+                // Local gag only. Never send chat on the player's behalf.
+                var reply=tr(line.key.replace(".command",".answer"));
+                mc.gui.getChat().addMessage(net.minecraft.network.chat.Component.translatable(
+                    "chat.type.text",mc.player.getDisplayName(),reply));
+                line.replyAt=-1;
+            }
             Vec3 point=pos.getCenter().add(0,.48,0);
             Vec3 delta=point.subtract(eye);
             if (delta.lengthSqr()>144) return;
@@ -81,8 +93,13 @@ public final class Dialogue {
             int h=12+10*text.size();
             int x=Math.clamp(cx-width/2,3,g.guiWidth()-width-3);
             int y=cy-h-9;
+            if (line.command()) y=Math.max(4,y);
             for (int[] r:occupied) if (x<r[2] && x+width>r[0] && y<r[3] && y+h>r[1]) y=r[1]-h-10;
             if (y<4) return;
+            if (line.replyAt==0 && line.command()) {
+                line.replyAt=now+40;
+                line.until=now+80;
+            }
             occupied.add(new int[]{x,y,x+width,y+h});
             g.pose().pushPose();
             g.pose().translate(x==cx-width/2?line.x-cx:0,line.y-cy,0);

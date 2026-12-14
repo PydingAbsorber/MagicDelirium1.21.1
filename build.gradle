@@ -22,8 +22,8 @@ tasks.register('checkResources') {
         def json = new groovy.json.JsonSlurper()
         fileTree(resources).matching { include '**/*.json', 'pack.mcmeta' }.each { json.parse(it, 'UTF-8') }
         def assets = new File(resources, 'assets/magicdelirium')
-        def langs = ['en_us','ru_ru'].collect { json.parse(new File(assets, "lang/${it}.json"), 'UTF-8') }
-        assert langs[0].keySet() == langs[1].keySet()
+        def langs = ['ru_ru','en_us','zh_cn','ja_jp','it_it','vi_vn'].collect { json.parse(new File(assets, "lang/${it}.json"), 'UTF-8') }
+        assert langs.every { it.keySet() == langs[0].keySet() }
         def caps = new File(assets,'blockstates').list().findAll { it != 'kettle.json' }.collect { it - '.json' }
         assert caps.size() == 10
         caps.each { cap ->

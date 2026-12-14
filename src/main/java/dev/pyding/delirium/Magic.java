@@ -127,6 +127,7 @@ public final class Magic {
         NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.EntityInteractSpecific.class,Slumber::interact);
         NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.LeftClickBlock.class,Slumber::interact);
         NeoForge.EVENT_BUS.addListener(Mycelium::death);
+        NeoForge.EVENT_BUS.addListener(Elixir::auditDrops);
         NeoForge.EVENT_BUS.addListener(Mycelium::extendHypnosis);
         NeoForge.EVENT_BUS.addListener(Elixir::tick);
         NeoForge.EVENT_BUS.addListener(Elixir::reflect);

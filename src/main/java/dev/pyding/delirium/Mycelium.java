@@ -104,7 +104,8 @@ final class Mycelium extends BlockEntity {
         if (others.isEmpty()) {
             retry=now+80;
             if (now>=nextTalk) {
-                speak(l,k,"near");
+                if (k==Kind.ZOMBIUM && l.random.nextInt(25)==0) say(l,k,"command",0);
+                else speak(l,k,"near");
                 nextTalk=now+1300+l.random.nextInt(600);
             }
 

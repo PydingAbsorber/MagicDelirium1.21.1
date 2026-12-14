@@ -68,7 +68,7 @@ final class Elixir extends Item {
 
     private static final String COLD=ID+".cold", COLD_END=ID+".coldEnd";
     static final String JUMPS=ID+".jumps", REFLECT=ID+".reflect", HEAL=ID+".heal",
-        SCAN=ID+".scan", GLOW=ID+".glow", GLUE=ID+".glue";
+        SCAN=ID+".scan", GLOW=ID+".glow", GOLD=ID+".auditGold", AUDITED=ID+".auditUntil", GLUE=ID+".glue";
 
     void drink(ItemStack stack,Player p) {
         var level=(ServerLevel)p.level();
@@ -136,6 +136,7 @@ final class Elixir extends Item {
             }
             case MINT -> {
                 data.putDouble(SCAN,stats.range(20));
+                data.putInt(GOLD,Math.max(0,stats.power()));
                 data.putInt(GLOW,Math.round(stats.strength(30)));
                 effect(p,RADAR,stats.ticks(900),0);
             }
@@ -149,6 +150,23 @@ final class Elixir extends Item {
             || e instanceof net.minecraft.world.entity.monster.Vex || e instanceof net.minecraft.world.entity.monster.breeze.Breeze
             || e instanceof net.minecraft.world.entity.boss.wither.WitherBoss || e instanceof net.minecraft.world.entity.monster.Phantom
             || e.isFallFlying() || e instanceof Player p && p.getAbilities().flying;
+    }
+
+    static void auditDrops(LivingDropsEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel level)
+            || !mob.hasEffect(MobEffects.GLOWING)
+            || !level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBLOOT)) return;
+        var data=mob.getPersistentData();
+        if (data.getLong(AUDITED)<=level.getGameTime()) return;
+        // Protect against malformed item components spawning millions of entities.
+        int gold=Math.min(data.getInt(GOLD),65536);
+        while (gold>0) {
+            var stack=new ItemStack(Items.GOLD_NUGGET,Math.min(gold,64));
+            var drop=new net.minecraft.world.entity.item.ItemEntity(level,mob.getX(),mob.getY(),mob.getZ(),stack);
+            drop.setDefaultPickUpDelay();
+            event.getDrops().add(drop);
+            gold-=stack.getCount();
+        }
     }
 
     static void tick(EntityTickEvent.Post event) {
@@ -187,7 +205,16 @@ final class Elixir extends Item {
             var data=p.getPersistentData();
             double radius=data.contains(SCAN)?data.getDouble(SCAN):20;
             int ticks=data.contains(GLOW)?data.getInt(GLOW):30;
-            for (var mob:nearby(l,Mob.class,p.position(),radius,m->true)) effect(mob,MobEffects.GLOWING,ticks,0);
+            int gold=data.contains(GOLD)?data.getInt(GOLD):1;
+            long now=l.getGameTime();
+            for (var mob:nearby(l,Mob.class,p.position(),radius,Mob::isAlive)) {
+                if (ticks<=0) continue;
+                effect(mob,MobEffects.GLOWING,ticks,0);
+                var mark=mob.getPersistentData();
+                if (mark.getLong(AUDITED)>now && mark.getInt(GOLD)>gold) continue;
+                mark.putLong(AUDITED,now+ticks);
+                mark.putInt(GOLD,gold);
+            }
         }
     }
 
