@@ -1,0 +1,50 @@
+package dev.pyding.delirium.effect;
+
+import dev.pyding.delirium.brewing.Splash;
+import dev.pyding.delirium.mushroom.Kind;
+import java.util.*;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.*;
+import net.minecraft.world.level.Level;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import static dev.pyding.delirium.MagicDelirium.*;
+
+public final class Flourish {
+    private static final DeferredRegister<SoundEvent> SOUNDS=DeferredRegister.create(Registries.SOUND_EVENT,ID);
+    private static final DeferredRegister<ParticleType<?>> PARTICLES=DeferredRegister.create(Registries.PARTICLE_TYPE,ID);
+    private static final Map<Kind,Supplier<SoundEvent>> effects=new EnumMap<>(Kind.class);
+    public static final Map<Kind,Supplier<SimpleParticleType>> motes=new EnumMap<>(Kind.class);
+    public static final Map<Kind,Supplier<SimpleParticleType>> splashes=new EnumMap<>(Kind.class);
+    public static final Supplier<SoundEvent> OPEN=sound("journal_open"), POP=sound("wick_pop");
+
+    private static Supplier<SoundEvent> sound(String name) {
+        return SOUNDS.register(name,()->SoundEvent.createVariableRangeEvent(id(name)));
+    }
+
+    public static void register(IEventBus bus) {
+        for (var k:Kind.values()) {
+            effects.put(k,sound(k.id()));
+            if (Splash.color(k)!=0) splashes.put(k,PARTICLES.register("splash_"+k.id(),()->new SimpleParticleType(false)));
+            motes.put(k,PARTICLES.register(k.id(),()->new SimpleParticleType(false)));
+        }
+        SOUNDS.register(bus);
+        PARTICLES.register(bus);
+    }
+
+    public static void impact(ServerLevel level,Kind kind,net.minecraft.world.phys.Vec3 at,double radius) {
+        // One client-side animation per impact. A zero-count packet preserves radius in the X parameter.
+        level.sendParticles(splashes.get(kind).get(),at.x,at.y+.08,at.z,0,radius,0,0,1);
+        level.playSound(null,at.x,at.y,at.z,effects.get(kind).get(),SoundSource.PLAYERS,.62f,.89f);
+    }
+
+    public static void burst(ServerLevel level,BlockPos p,Kind k) {
+        level.sendParticles(motes.get(k).get(),p.getX()+.5,p.getY()+.65,p.getZ()+.5,9,.22,.16,.22,.055);
+        level.playSound(null,p,effects.get(k).get(),SoundSource.BLOCKS,.65f,.93f+level.random.nextFloat()*.14f);
+    }
+}

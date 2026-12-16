@@ -1,0 +1,9 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": [
+    "minecraft:warped_forest",
+    "minecraft:crimson_forest"
+  ],
+  "features": "magicdelirium:caps",
+  "step": "vegetal_decoration"
+}

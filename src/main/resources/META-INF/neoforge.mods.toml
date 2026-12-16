@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="magicdelirium"
-version="1.6.0"
+version="1.0.1"
 displayName="Magic Delirium"
 [[dependencies.magicdelirium]]
 modId="neoforge"
