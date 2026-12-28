@@ -1,0 +1,31 @@
+{
+  "values": [
+    "minecraft:fortress",
+    "minecraft:bastion_remnant",
+    "#minecraft:ruined_portal",
+    {
+      "id": "betterfortresses:fortress",
+      "required": false
+    },
+    {
+      "id": "incendium:piglin_village",
+      "required": false
+    },
+    {
+      "id": "aether:gold_dungeon",
+      "required": false
+    },
+    {
+      "id": "towns_and_towers:exclusives/village_piglin",
+      "required": false
+    },
+    {
+      "id": "ars_additions:ruined_portal",
+      "required": false
+    },
+    {
+      "id": "ars_additions:ruined_portal_large",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "type": "magicdelirium:caps",
+  "config": {
+    "source": "gold",
+    "cave": false
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "feature": "magicdelirium:caps_home_cave",
+  "placement": [
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 2
+    }
+  ]
+}

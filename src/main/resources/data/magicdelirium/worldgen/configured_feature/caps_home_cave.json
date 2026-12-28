@@ -1,0 +1,7 @@
+{
+  "type": "magicdelirium:caps",
+  "config": {
+    "source": "home",
+    "cave": true
+  }
+}

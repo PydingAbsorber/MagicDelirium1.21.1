@@ -86,14 +86,11 @@ public final class FirstMushroom {
     }
 
     static Kind choose(Holder<Biome> biome,BlockPos pos) {
-        if (biome.is(Biomes.DARK_FOREST)) return Kind.ZOMBIUM;
+        // A blast right at spawn makes a poor first meeting.
+        for (var k:Kind.natives(biome)) if (k!=Kind.FUSE) return k;
         if (biome.value().coldEnoughToSnow(pos) || biome.is(BiomeTags.IS_TAIGA)) return Kind.CHILL;
-        if (biome.is(Biomes.SWAMP) || biome.is(Biomes.MANGROVE_SWAMP) || biome.is(BiomeTags.IS_RIVER)
-                || biome.is(BiomeTags.IS_OCEAN)) return Kind.SNOT;
-        if (biome.is(BiomeTags.IS_BADLANDS) || biome.is(Biomes.DESERT)) return Kind.MINT;
-        if (biome.is(BiomeTags.IS_JUNGLE) || biome.is(BiomeTags.IS_SAVANNA)) return Kind.PRICKLE;
-        if (biome.is(BiomeTags.IS_MOUNTAIN) || biome.is(BiomeTags.IS_HILL)
-                || biome.is(BiomeTags.IS_BEACH) || biome.is(Biomes.STONY_SHORE)) return Kind.PUFF;
+        if (biome.is(BiomeTags.IS_RIVER) || biome.is(BiomeTags.IS_OCEAN)) return Kind.SNOT;
+        if (biome.is(BiomeTags.IS_BEACH) || biome.is(Biomes.STONY_SHORE)) return Kind.PUFF;
         return Kind.DOZE;
     }
 }

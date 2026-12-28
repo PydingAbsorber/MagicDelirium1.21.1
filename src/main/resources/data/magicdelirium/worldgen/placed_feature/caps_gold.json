@@ -1,0 +1,9 @@
+{
+  "feature": "magicdelirium:caps_gold",
+  "placement": [
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 5
+    }
+  ]
+}
