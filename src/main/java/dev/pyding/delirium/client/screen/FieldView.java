@@ -171,12 +171,10 @@ public final class FieldView {
         int[] values={s.power(),s.radius(),s.duration()};
         for(int i=0;i<3;i++) {
             int x=281+i*34;
-            b.center(g,tr("field.legend"+i),x,42,COLORS[i]);
-            b.center(g,Component.literal(""+values[i]),x,53,COLORS[i]);
-            b.center(g,Component.literal(signed(values[i]-1)),x,64,COLORS[i]);
+            b.center(g,tr("field.legend"+i),x,46,COLORS[i]);
+            b.center(g,Component.literal(""+values[i]),x,60,COLORS[i]);
         }
-        line(g,tr("field.final"),211,53,51,RED);
-        line(g,tr("field.bonus"),211,64,51,GREEN);
+        line(g,tr("field.final"),211,60,51,RED);
         g.fill(211,75,365,76,0x70b7823b);
         if(selected==null) {
             first=0;

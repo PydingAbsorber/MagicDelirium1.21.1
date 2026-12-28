@@ -2,5 +2,25 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "magicdelirium:block/zombium"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.25
+      },
+      "model": "magicdelirium:item/infused/zombium_rain"
+    },
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.5
+      },
+      "model": "magicdelirium:item/infused/zombium_storm"
+    },
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.75
+      },
+      "model": "magicdelirium:item/infused/zombium_snow"
+    }
+  ]
 }

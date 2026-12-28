@@ -76,7 +76,7 @@ public final class Elixir extends Item {
     }
 
     private static final String COLD=ID+".cold", COLD_END=ID+".coldEnd";
-    public static final String JUMPS=ID+".jumps", REFLECT=ID+".reflect", HEAL=ID+".heal",
+    public static final String REFLECT=ID+".reflect", HEAL=ID+".heal",
         SCAN=ID+".scan", GLOW=ID+".glow", GOLD=ID+".auditGold", AUDITED=ID+".auditUntil", GLUE=ID+".glue";
 
     void drink(ItemStack stack,Player p) {
@@ -127,14 +127,7 @@ public final class Elixir extends Item {
     private void apply(Player p,BrewStats stats) {
         var data=p.getPersistentData();
         switch (kind) {
-            case PUFF -> {
-                Lift.launch(p);
-                int ticks=stats.ticks(400);
-                effect(p,MobEffects.SLOW_FALLING,ticks,0);
-                data.putInt(JUMPS,stats.power());
-                if (stats.power()>0) effect(p,SECOND_WIND,ticks,0);
-                else p.removeEffect(SECOND_WIND);
-            }
+            case PUFF -> Lift.start(p,stats.power(),stats.range(4),stats.ticks(400));
             case PRICKLE -> {
                 data.putDouble(REFLECT,Math.max(0,(4d+stats.power())/10));
                 effect(p,MIRROR,stats.ticks(1200),0);

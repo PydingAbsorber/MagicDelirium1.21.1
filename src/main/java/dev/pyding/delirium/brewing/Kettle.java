@@ -24,15 +24,17 @@ import static dev.pyding.delirium.MagicDelirium.*;
 public final class Kettle extends Block implements EntityBlock {
     // Keep existing saves: 0 empty, 1 water, 2..11 steeping, 12..21 bottled once.
     private static final int CAP=2, READY=12, LEGACY=22, SECOND=23, SIMMER=33, FINISH=43,
-        THIRD=83, FOURTH=93, SEW=103;
+        THIRD=83, FOURTH=93, SEW=103, RITUAL=104;
+    private static final Infusion[] RITUALS=Infusion.values();
     private static final int[] COLORS={0xd22b58,0x83c837,0xe8a129,0x63d8ff,0xff92d2,0x22ae71,0x7936d6,0xc371ff,0xffd53c,0xf24a16};
     private static int index(int step) { return (step<LEGACY?step-CAP:step-SECOND)%10; }
     public static int tint(int step) {
+        if(step>=RITUAL) return RITUALS[(step-RITUAL)/4].color;
         if(step==SEW || step==LEGACY) return 0x964cb0;
         return step<CAP?-1:COLORS[index(step)];
     }
     @Override public Stitching newBlockEntity(BlockPos pos,BlockState state) { return new Stitching(pos,state); }
-    public static final IntegerProperty STEP = IntegerProperty.create("step",0,SEW);
+    public static final IntegerProperty STEP = IntegerProperty.create("step",0,RITUAL+4*RITUALS.length-1);
     public Kettle() { super(Properties.ofFullCopy(Blocks.CAULDRON)); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(STEP); }
     @Override protected VoxelShape getShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, CollisionContext c) {
@@ -101,16 +103,21 @@ public final class Kettle extends Block implements EntityBlock {
         if(!(level instanceof ServerLevel l) || !(e instanceof net.minecraft.world.entity.item.ItemEntity item)
             || !e.isAlive() || state.getValue(STEP)==0 || e.getY()<p.getY()+.2
             || Math.abs(e.getX()-p.getX()-.5)>.38 || Math.abs(e.getZ()-p.getZ()-.5)>.38) return;
+        // Don't rescan a full field every tick for a dropped item below the stat threshold.
+        if(item.getPersistentData().getLong(ID+".retryAt")>l.getGameTime()) return;
         var stack=item.getItem().copy();
         if(stack.isEmpty() || stack.is(Items.GLASS_BOTTLE) || !hot(l,p)) return;
         add(l,p,state,stack,null,null);
         if(stack.isEmpty()) item.discard();
         else if(stack.getCount()!=item.getItem().getCount()) item.setItem(stack);
+        else item.getPersistentData().putLong(ID+".retryAt",l.getGameTime()+10);
     }
 
     @Override protected void onRemove(BlockState state,Level l,BlockPos p,BlockState next,boolean moving) {
         if(!l.isClientSide && !next.is(this) && state.getValue(STEP)==SEW && l.getBlockEntity(p) instanceof Stitching craft)
             craft.refund(stack->popResource(l,p,stack));
+        if(!l.isClientSide && !next.is(this) && state.getValue(STEP)>=RITUAL)
+            refundRitual((ServerLevel)l,p,null,state.getValue(STEP));
         super.onRemove(state,l,p,next,moving);
     }
 
@@ -123,6 +130,14 @@ public final class Kettle extends Block implements EntityBlock {
     private ItemInteractionResult add(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,InteractionHand hand) {
         int step=s.getValue(STEP);
         boolean start=step==1 || step==LEGACY;
+        if(step>=RITUAL) return infuse(l,p,s,stack,player,step);
+        if(start) for(var ritual:RITUALS) if(stack.is(ritual.ingredient(0))) {
+            if(!hot(l,p)) return hint(player,"heat");
+            if(!Infusion.enough(MushroomField.scan(l,p).stats())) return requirement(player);
+            stack.consume(1,player);
+            update(l,p,s,RITUAL+4*ritual.ordinal());
+            return hint(player,"need",ritual.ingredient(1).getDescription());
+        }
         if(step==SEW || start && (stack.is(Items.LEATHER) || stack.is(Items.STRING)))
             return stitch(l,p,s,stack,player);
         if(start) {
@@ -163,6 +178,41 @@ public final class Kettle extends Block implements EntityBlock {
         if(!hot(l,p)) return hint(player,"heat");
         if(!l.getBlockTicks().hasScheduledTick(p,this)) l.scheduleTick(p,this,120);
         return hint(player,"wait");
+    }
+
+    // Four consecutive states per weather. The state also records exactly what to refund.
+    private static void refundRitual(ServerLevel l,BlockPos p,Player player,int step) {
+        var recipe=RITUALS[(step-RITUAL)/4];
+        for(int i=0;i<=(step-RITUAL)%4;i++) give(l,p,player,new ItemStack(recipe.ingredient(i)));
+    }
+
+    private static ItemInteractionResult requirement(Player player) {
+        return hint(player,"ritual.cost",Infusion.POWER,Infusion.RADIUS,Infusion.DURATION);
+    }
+
+    private static ItemInteractionResult infuse(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,int step) {
+        var recipe=RITUALS[(step-RITUAL)/4];
+        int slot=(step-RITUAL)%4+1;
+        if(stack.isEmpty()) {
+            update(l,p,s,1);
+            refundRitual(l,p,player,step);
+            return hint(player,"cap");
+        }
+        if(!hot(l,p)) return hint(player,"heat");
+        if(slot<4) {
+            if(!stack.is(recipe.ingredient(slot))) return hint(player,"need",recipe.ingredient(slot).getDescription());
+            stack.consume(1,player);
+            update(l,p,s,step+1);
+            return slot==3?hint(player,"ritual.last"):hint(player,"need",recipe.ingredient(slot+1).getDescription());
+        }
+        if(!(stack.getItem() instanceof BlockItem item && item.getBlock() instanceof Cap)) return hint(player,"ritual.last");
+        if(!Infusion.enough(MushroomField.scan(l,p).stats())) return requirement(player);
+        var result=recipe.apply(stack);
+        stack.consume(1,player);
+        update(l,p,s,0);
+        give(l,p,player,result);
+        l.sendParticles(ParticleTypes.ENCHANT,p.getX()+.5,p.getY()+1,p.getZ()+.5,32,.4,.5,.4,.6);
+        return hint(player,"infused",tr("field."+recipe.weather.ordinal()+".sky"));
     }
 
     private static ItemInteractionResult stitch(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {

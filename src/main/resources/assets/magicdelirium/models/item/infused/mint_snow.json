@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "magicdelirium:block/mint",
+    "layer1": "magicdelirium:block/infusion_snow"
+  }
+}

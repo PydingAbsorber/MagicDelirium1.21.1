@@ -2,5 +2,25 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "magicdelirium:block/wick"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.25
+      },
+      "model": "magicdelirium:item/infused/wick_rain"
+    },
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.5
+      },
+      "model": "magicdelirium:item/infused/wick_storm"
+    },
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.75
+      },
+      "model": "magicdelirium:item/infused/wick_snow"
+    }
+  ]
 }

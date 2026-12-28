@@ -3,7 +3,12 @@ package dev.pyding.delirium.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.pyding.delirium.brewing.Kettle;
+import dev.pyding.delirium.mushroom.Cap;
+import dev.pyding.delirium.mushroom.Kind;
 import dev.pyding.delirium.network.Mark;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.core.component.DataComponents;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.*;
 import net.minecraft.client.model.geom.builders.*;
@@ -22,6 +27,19 @@ import static dev.pyding.delirium.MagicDelirium.*;
 
 @EventBusSubscriber(modid=ID,value=Dist.CLIENT)
 public final class Coating<T extends LivingEntity,M extends EntityModel<T>> extends RenderLayer<T,M> {
+    @SubscribeEvent public static void infusionModels(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            var property=id("infused_sky");
+            for (Kind kind:Kind.values()) {
+                ItemProperties.register(kind.cap().asItem(),property,(stack,level,entity,seed)->{
+                    var state=stack.get(DataComponents.BLOCK_STATE);
+                    Integer sky=state==null?null:state.get(Cap.SKY);
+                    return sky==null?0:sky*.25f;
+                });
+            }
+        });
+    }
+
     @SubscribeEvent public static void waterColor(RegisterColorHandlersEvent.Block event) {
         event.register((state,level,pos,tint) -> {
             int step=state.getValue(Kettle.STEP);

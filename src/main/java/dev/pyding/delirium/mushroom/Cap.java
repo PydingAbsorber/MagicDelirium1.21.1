@@ -1,7 +1,10 @@
 package dev.pyding.delirium.mushroom;
 
 import dev.pyding.delirium.MagicDelirium;
+import dev.pyding.delirium.brewing.Infusion;
 import net.minecraft.core.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.*;
@@ -19,6 +22,7 @@ import net.minecraft.world.phys.shapes.*;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
 
 public final class Cap extends Block implements EntityBlock, SimpleWaterloggedBlock {
+    public static final IntegerProperty SKY=IntegerProperty.create("infused_sky",0,3);
     public static final IntegerProperty AGE = BlockStateProperties.AGE_2;
     static final VoxelShape[] SHAPES = {box(5,0,5,11,5,11), box(4,0,4,12,9,12), box(2,0,2,14,14,14)};
     public final Kind kind;
@@ -30,7 +34,17 @@ public final class Cap extends Block implements EntityBlock, SimpleWaterloggedBl
         registerDefaultState(defaultBlockState().setValue(AGE, 2).setValue(WATERLOGGED,false));
     }
 
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(AGE,WATERLOGGED); }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(AGE,WATERLOGGED,SKY); }
+    @Override protected java.util.List<ItemStack> getDrops(BlockState state,LootParams.Builder loot) {
+        var drops=super.getDrops(state,loot);
+        int sky=state.getValue(SKY);
+        if(sky==0) return drops;
+        var ritual=Infusion.values()[sky-1];
+        var result=new java.util.ArrayList<>(drops);
+        result.replaceAll(stack->stack.is(asItem())?ritual.apply(stack):stack);
+        return result;
+    }
+
     @Override protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) {
         return SHAPES[s.getValue(AGE)];
     }

@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="magicdelirium"
-version="1.0.1"
+version="1.0.2"
 displayName="Magic Delirium"
 [[dependencies.magicdelirium]]
 modId="neoforge"
@@ -14,3 +14,5 @@ modId="minecraft"
 type="required"
 versionRange="[1.21.1]"
 
+[[mixins]]
+config="magicdelirium.mixins.json"

@@ -13,6 +13,7 @@ import static dev.pyding.delirium.mushroom.Kind.*;
 public final class MushroomField {
     public static final int R=5, SIZE=2*R+1;
     public enum Weather { CLEAR, RAIN, STORM, SNOW }
+    private static final Weather[] SKIES=Weather.values();
     static final int P=0,RANGE=1,TIME=2;
     private static final int[][] AXES={{1,0},{0,1},{1,1},{1,-1}};
     public final Map<Integer,Cell> cells=new LinkedHashMap<>();
@@ -52,8 +53,11 @@ public final class MushroomField {
         var field=new MushroomField();
         for(int z=-R;z<=R;z++) for(int x=-R;x<=R;x++) {
             var pos=center.offset(x,0,z);
-            if (level.getBlockState(pos).getBlock() instanceof Cap cap)
-                field.plant(cap.kind,weather(level,pos),x,z);
+            var state=level.getBlockState(pos);
+            if (state.getBlock() instanceof Cap cap) {
+                int sky=state.getValue(Cap.SKY);
+                field.plant(cap.kind,sky==0?weather(level,pos):SKIES[sky],x,z);
+            }
         }
         field.resolve();
         return field;

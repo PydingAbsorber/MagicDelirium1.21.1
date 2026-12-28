@@ -2,8 +2,8 @@ package dev.pyding.delirium.client.screen;
 
 import com.mojang.math.Axis;
 import dev.pyding.delirium.client.Runner;
+import dev.pyding.delirium.brewing.Infusion;
 import dev.pyding.delirium.mushroom.Kind;
-import dev.pyding.delirium.network.Lift;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,13 +17,11 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
 @EventBusSubscriber(modid=ID, value=Dist.CLIENT)
 public final class FieldBook extends Screen {
-    private static boolean jumping;
 
     @SubscribeEvent public static void hideDreamer(RenderPlayerEvent.Pre event) {
         var player=event.getEntity();
@@ -37,10 +35,6 @@ public final class FieldBook extends Screen {
             input.up=input.down=input.left=input.right=input.jumping=input.shiftKeyDown=false;
             return;
         }
-        boolean pressed=e.getInput().jumping;
-        if (pressed && !jumping && !e.getEntity().onGround() && e.getEntity().hasEffect(SECOND_WIND))
-            PacketDistributor.sendToServer(Lift.REQUEST);
-        jumping=pressed;
         if (e.getEntity().hasEffect(TWIST)) {
             var in=e.getInput();
             in.forwardImpulse*=-1;
@@ -49,7 +43,7 @@ public final class FieldBook extends Screen {
     }
 
     static final int INK=0x634329, RED=0x882f23, GREEN=0x32604a, GOLD=0xb7823b;
-    private static final int INDEX=-1, FIELD=10, RECIPES=13, METHOD=18, W=392, H=240;
+    private static final int INDEX=-1, FIELD=10, RECIPES=13, RITUAL=18, METHOD=19, W=392, H=240;
     private static final Kind[] KINDS=Kind.values();
     private final Runner runner=new Runner();
     private FieldView view;
@@ -108,6 +102,7 @@ public final class FieldBook extends Screen {
                 if (view!=null) view.draw(this,g,mx,my);
                 else if (page==INDEX) index(g);
                 else if (page==METHOD) method(g);
+                else if (page==RITUAL) ritual(g);
                 else if (page<10) mushroom(g,KINDS[page]);
                 else if (page<RECIPES) {
                     FieldView.guide(this,g,(page-FIELD)*2,28);
@@ -174,14 +169,16 @@ public final class FieldBook extends Screen {
         title(g,tr("potions"),287);
         for(int i=0;i<10;i++) {
             entry(g,KINDS[i].cap(),KINDS[i].cap().getName(),26,42+i*16,2*i+1);
-            entry(g,KINDS[i].brew(),KINDS[i].brew().getDescription(),208,57+i*14,2*RECIPES+i+1);
+            entry(g,KINDS[i].brew(),KINDS[i].brew().getDescription(),208,57+i*13,2*RECIPES+i+1);
         }
+        entry(g,Items.END_CRYSTAL,tr("ritual"),208,187,2*RITUAL+1);
         entry(g,POT.get(),tr("field"),208,42,2*FIELD+1);
     }
     private void entry(GuiGraphics g,ItemLike item,Component name,int x,int y,int number) {
-        boolean active=over(x,y,157,14);
-        if(active) g.fill(x,y,x+157,y+14,0x38b87b21);
-        icon(g,item,x+2,y,14);
+        int size=x==208?13:14;
+        boolean active=over(x,y,157,size);
+        if(active) g.fill(x,y,x+157,y+size,0x38b87b21);
+        icon(g,item,x+2,y,size);
         g.drawString(font,name,x+21,y+3,active?RED:item==POT.get()?GREEN:INK,false);
         g.drawString(font,Integer.toString(number),x+139,y+3,GOLD,false);
     }
@@ -210,6 +207,26 @@ public final class FieldBook extends Screen {
             icon(g,item,x+2,160,20);
             if(over(x,158,24,24)) hover=i==0?item.getDescription():k.ingredientName(i-1);
             center(g,Component.literal(""+(i+1)),x+12,186,i==0?GREEN:INK);
+        }
+    }
+    private void ritual(GuiGraphics g) {
+        title(g,tr("ritual"),104);
+        title(g,tr("method"),287);
+        int y=paragraph(g,tr("ritual.what"),28,45,153);
+        y=paragraph(g,tr("ritual.cost",Infusion.POWER,Infusion.RADIUS,Infusion.DURATION),28,y+7,153);
+        paragraph(g,tr("ritual.how"),28,y+7,153);
+        for(var recipe:Infusion.values()) {
+            int top=45+recipe.ordinal()*50;
+            center(g,tr("field."+recipe.weather.ordinal()+".sky"),287,top,GREEN);
+            for(int i=0;i<5;i++) {
+                int x=212+i*32;
+                if(i>0) center(g,Component.literal("→"),x-5,top+21,GOLD);
+                if(i<4) icon(g,recipe.ingredient(i),x,top+14,22);
+                else {
+                    icon(g,KINDS[(int)(Util.getMillis()/1500%KINDS.length)].cap(),x,top+14,22);
+                    if(over(x,top+14,22,22)) hover=tr("ritual.last");
+                }
+            }
         }
     }
     private void method(GuiGraphics g) {
@@ -276,7 +293,8 @@ public final class FieldBook extends Screen {
         else if (over(210,201,120,26)) go(INDEX);
         else if (page==INDEX && over(26,42,157,160)) go((my-42)/16);
         else if (page==INDEX && over(208,42,157,15)) go(FIELD);
-        else if (page==INDEX && over(208,57,157,140)) go(RECIPES+(my-57)/28);
+        else if (page==INDEX && over(208,57,157,130)) go(RECIPES+(my-57)/26);
+        else if (page==INDEX && over(208,187,157,13)) go(RITUAL);
         else if (page>=0 && page<KINDS.length && over(69,47,70,70)) {
             if (++specimenClicks==10) {
                 specimenClicks=0;
@@ -284,7 +302,7 @@ public final class FieldBook extends Screen {
             }
         }
         else if (page>=0 && page<10 && over(207,182,160,18)) go(RECIPES+page/2);
-        else if (page>=RECIPES && page<METHOD && (over(28,158,24,24)||over(211,158,24,24)))
+        else if (page>=RECIPES && page<RITUAL && (over(28,158,24,24)||over(211,158,24,24)))
             go((page-RECIPES)*2+(mx>196?1:0));
         else return false;
         return true;

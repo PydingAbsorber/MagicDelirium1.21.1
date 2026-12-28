@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.pyding.delirium.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MushroomIngredientMixin",
+    "SuspiciousStewMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

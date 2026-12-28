@@ -104,10 +104,12 @@ public final class Mycelium extends BlockEntity {
             break;
         }
         if (!nearby) return;
+        var debates=Debates.in(l);
+        if (!debates.ready(worldPosition,now)) return;
         var others=new ArrayList<Mycelium>();
         Habitat.nearby(l,worldPosition,4,m -> {
             if (m!=this && m.getBlockState().getBlock() instanceof Cap cap && cap.kind!=k
-                && m.replyAt==0 && now>=m.nextDebate) others.add(m);
+                && m.replyAt==0 && now>=m.nextDebate && !debates.busy(m.worldPosition,now)) others.add(m);
         });
         if (others.isEmpty()) {
             retry=now+80;
@@ -126,12 +128,14 @@ public final class Mycelium extends BlockEntity {
         Kind a=first==this?k:b, z=first==this?b:k;
         int variant=first.alternate?1:0;
         first.alternate=!first.alternate;
+        debates.reserve(worldPosition,other.worldPosition,now);
+        debates.reserve(other.worldPosition,worldPosition,now);
         first.say(l,a,"vs."+z.id(),variant);
         first.partner=second.worldPosition;
         first.partnerRoot=second;
         first.replyVariant=variant;
         first.turn=1;
-        first.replyAt=now+81;
+        first.replyAt=now+Debates.LINE_TICKS;
         nextDebate=other.nextDebate=now+900+l.random.nextInt(500);
         nextTalk=other.nextTalk=now+1500;
     }
@@ -164,13 +168,13 @@ public final class Mycelium extends BlockEntity {
         long now = l.getGameTime();
         BlockPos p = worldPosition;
         if (replyAt!=0 && now>=replyAt) {
-            if (l.hasChunkAt(partner) && l.getBlockEntity(partner)==partnerRoot
+            if (now==replyAt && l.hasChunkAt(partner) && l.getBlockEntity(partner)==partnerRoot
                 && partnerRoot.getBlockState().getBlock() instanceof Cap other) {
                 boolean mine=turn%2==0;
                 Kind who=mine?k:other.kind, to=mine?other.kind:k;
                 String suffix=turn<2?"":"."+(turn/2+1);
                 (mine?this:partnerRoot).say(l,who,"vs."+to.id()+suffix,replyVariant);
-                replyAt=++turn<6?now+81:0;
+                replyAt=++turn<6?now+Debates.LINE_TICKS:0;
             } else replyAt=0;
             if (replyAt==0) partnerRoot=null;
         }

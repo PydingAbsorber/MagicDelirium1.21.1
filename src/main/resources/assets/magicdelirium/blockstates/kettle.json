@@ -311,6 +311,42 @@
     },
     "step=103": {
       "model": "magicdelirium:block/kettle_water"
+    },
+    "step=104": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=105": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=106": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=107": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=108": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=109": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=110": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=111": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=112": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=113": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=114": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=115": {
+      "model": "magicdelirium:block/kettle_water"
     }
   }
 }

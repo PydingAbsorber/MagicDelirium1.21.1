@@ -2,5 +2,25 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "magicdelirium:block/chill"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.25
+      },
+      "model": "magicdelirium:item/infused/chill_rain"
+    },
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.5
+      },
+      "model": "magicdelirium:item/infused/chill_storm"
+    },
+    {
+      "predicate": {
+        "magicdelirium:infused_sky": 0.75
+      },
+      "model": "magicdelirium:item/infused/chill_snow"
+    }
+  ]
 }
