@@ -294,7 +294,7 @@ public final class Kettle extends Block implements EntityBlock {
 
     private static ItemInteractionResult requirement(ServerLevel l,BlockPos p,Player player) {
         boolean cheap=cheap(l,p);
-        return hint(player,"ritual.cost",price(Infusion.POWER,cheap),price(Infusion.RADIUS,cheap),price(Infusion.DURATION,cheap));
+        return hint(player,"ritual.cost",BrewStats.price(price(Infusion.POWER,cheap),price(Infusion.RADIUS,cheap),price(Infusion.DURATION,cheap)));
     }
 
     private static ItemInteractionResult infuse(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,int step) {
@@ -355,7 +355,7 @@ public final class Kettle extends Block implements EntityBlock {
         if(done || s.getValue(STEP)!=SEW) {
             var stats=MushroomField.scan(l,p).stats();
             int least=price(30,cheap(l,p));
-            if(stats.power()<least || stats.radius()<least || stats.duration()<least) return hint(player,"weak");
+            if(stats.power()<least || stats.radius()<least || stats.duration()<least) return hint(player,"weak",BrewStats.price(least));
         }
         stack.consume(cap!=null?1:leather+thread,player);
         c.leather+=leather;
@@ -383,7 +383,7 @@ public final class Kettle extends Block implements EntityBlock {
         if(stack.isEmpty()) return cancel(l,p,s,c,player);
         if(!hot(l,p)) return hint(player,"heat");
         if(s.getValue(STEP)!=HAT_CRAFT) {
-            if(!reaches(l,p,price(HAT_STATS,cheap(l,p)))) return hint(player,"hat.weak",price(HAT_STATS,cheap(l,p)));
+            if(!reaches(l,p,price(HAT_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(HAT_STATS,cheap(l,p))));
             c.helmet=stack.copyWithCount(1);
             stack.consume(1,player);
             c.setChanged();
@@ -396,7 +396,7 @@ public final class Kettle extends Block implements EntityBlock {
         if(cap!=null && (c.caps.contains(cap) || c.caps.size()==HAT_CAPS)) return hint(player,"hat.distinct",HAT_CAPS);
         if(cap==null && blocks+slime==0) return progress(player,c);
         boolean done=c.blocks+blocks==HAT_BLOCKS && c.slime+slime==HAT_SLIME && c.caps.size()+(cap==null?0:1)==HAT_CAPS;
-        if(done && !reaches(l,p,price(HAT_STATS,cheap(l,p)))) return hint(player,"hat.weak",price(HAT_STATS,cheap(l,p)));
+        if(done && !reaches(l,p,price(HAT_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(HAT_STATS,cheap(l,p))));
         stack.consume(cap!=null?1:blocks+slime,player);
         c.blocks+=blocks;
         c.slime+=slime;
@@ -423,7 +423,7 @@ public final class Kettle extends Block implements EntityBlock {
         if(stack.isEmpty()) return cancel(l,p,s,c,player);
         if(!hot(l,p)) return hint(player,"heat");
         if(s.getValue(STEP)!=HAT_CHARM) {
-            if(!reaches(l,p,CHARM_STATS)) return hint(player,"hat.weak",CHARM_STATS);
+            if(!reaches(l,p,price(CHARM_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(CHARM_STATS,cheap(l,p))));
             c.helmet=stack.copyWithCount(1);
             stack.consume(1,player);
             c.setChanged();
@@ -443,7 +443,7 @@ public final class Kettle extends Block implements EntityBlock {
             return wanted(player,c);
         }
         if(!stack.is(c.charm.brew())) return wanted(player,c);
-        if(!reaches(l,p,CHARM_STATS)) return hint(player,"hat.weak",CHARM_STATS);
+        if(!reaches(l,p,price(CHARM_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(CHARM_STATS,cheap(l,p))));
         stack.consume(1,player);
         l.sendParticles(ParticleTypes.ENCHANT,p.getX()+.5,p.getY()+1,p.getZ()+.5,32,.4,.5,.4,.6);
         thrift(l,p,player,new ItemStack(c.charm.cap(),CHARM_CAPS),new ItemStack(c.charm.brew()));

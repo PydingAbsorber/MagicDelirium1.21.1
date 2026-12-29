@@ -1,1 +1,32 @@
-{"textures":["magicdelirium:glint"]}
+{
+  "textures": [
+    "magicdelirium:splash/blast_0",
+    "magicdelirium:splash/blast_1",
+    "magicdelirium:splash/blast_2",
+    "magicdelirium:splash/blast_3",
+    "magicdelirium:splash/blast_4",
+    "magicdelirium:splash/blast_5",
+    "magicdelirium:splash/blast_6",
+    "magicdelirium:splash/blast_7",
+    "magicdelirium:splash/blast_8",
+    "magicdelirium:splash/blast_9",
+    "magicdelirium:splash/smoke_0",
+    "magicdelirium:splash/smoke_1",
+    "magicdelirium:splash/smoke_2",
+    "magicdelirium:splash/smoke_3",
+    "magicdelirium:splash/smoke_4",
+    "magicdelirium:splash/smoke_5",
+    "magicdelirium:splash/smoke_6",
+    "magicdelirium:splash/smoke_7",
+    "magicdelirium:splash/spark_0",
+    "magicdelirium:splash/spark_1",
+    "magicdelirium:splash/spark_2",
+    "magicdelirium:splash/spark_3",
+    "magicdelirium:splash/scorch_0",
+    "magicdelirium:splash/scorch_1",
+    "magicdelirium:splash/scorch_2",
+    "magicdelirium:splash/scorch_3",
+    "magicdelirium:splash/scorch_4",
+    "magicdelirium:splash/scorch_5"
+  ]
+}

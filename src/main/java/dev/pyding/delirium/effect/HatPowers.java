@@ -2,6 +2,7 @@ package dev.pyding.delirium.effect;
 
 import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.mushroom.*;
+import dev.pyding.delirium.worldgen.Habitat;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -34,17 +35,19 @@ import static dev.pyding.delirium.MagicDelirium.*;
 
 /** What an infused mushroom hat does for its owner. */
 public final class HatPowers {
-    private static final String HEATED=ID+".heatAt", FED=ID+".fireAt", RUN=ID+".run", SHELL=ID+".shellAt", BLAST=ID+".blastAt",
+    private static final String HEATED=ID+".heatAt", FED=ID+".fireAt", RUN=ID+".run", AIR=ID+".air", SHELL=ID+".shellAt", BLAST=ID+".blastAt",
         NAP=ID+".napAt", AIMED=ID+".aimed", KEPT=ID+".keptHat", ICED=ID+".icedAI";
     private static final ResourceLocation WIND=id("hat_wind");
-    private static final ResourceKey<DamageType> THORN=ResourceKey.create(Registries.DAMAGE_TYPE,id("hat_needles"));
-    private static final int BLAST_RADIUS=4, MAX_HEAT=10;
+    private static final int BLAST_RADIUS=2, MAX_HEAT=10;
+    /** A run gains one percent of speed every tick and loses it three times as fast. */
+    private static final int GUST=60, CALM=3;
     private static boolean blasting;
 
     public static void register(IEventBus bus) {
         bus.addListener(HatPowers::attributes);
         bus.addListener(HatPowers::tick);
         bus.addListener(HatPowers::thaw);
+        bus.addListener(HatPowers::brittle);
         bus.addListener(EventPriority.LOW,HatPowers::incoming);
         bus.addListener(EventPriority.LOW,HatPowers::pay);
         bus.addListener(HatPowers::damaged);
@@ -82,6 +85,7 @@ public final class HatPowers {
         var p=event.getEntity();
         if (!p.isAlive() || p.isSpectator()) return;
         // Both sides: the client moves its own player.
+        aloft(p);
         Updraft.ride(p);
         if (!(p.level() instanceof ServerLevel l)) return;
         Hat.eat(p);
@@ -105,10 +109,11 @@ public final class HatPowers {
         int time=data.getInt(RUN);
         if (!wind && time==0) return;
         boolean running=wind && p.isSprinting() && !p.isPassenger() && !p.isFallFlying() && !p.isSwimming();
-        int next=running?Math.min(200,time+1):0;
+        boolean flying=wind && soars(p) && p.getKnownMovement().lengthSqr()>.01;
+        int next=!wind?0:running || flying?Math.min(GUST,time+1):Math.max(0,time-CALM);
         data.putInt(RUN,next);
         // The vanilla price of a sprint is 0.1 exhaustion per metre.
-        if (running) {
+        if (running && !p.getAbilities().flying) {
             var food=p.getFoodData();
             double step=Math.min(2,p.getKnownMovement().horizontalDistance());
             food.setExhaustion((float)Math.max(0,food.getExhaustionLevel()-.1*step));
@@ -116,8 +121,38 @@ public final class HatPowers {
         var speed=p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed==null) return;
         if (next==0) speed.removeModifier(WIND);
-        else if (next%10==0 && (next!=time || !speed.hasModifier(WIND))) speed.addOrUpdateTransientModifier(
-            new AttributeModifier(WIND,.6*next/200,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        else if (next!=time || !speed.hasModifier(WIND)) speed.addOrUpdateTransientModifier(
+            new AttributeModifier(WIND,next/100.0,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+
+    /** Counts ticks off the ground. Jetpacks and other gadgets never tell anyone that they fly. */
+    private static void aloft(Player p) {
+        if (Hat.worn(p)!=Kind.PUFF) return;
+        var data=p.getPersistentData();
+        boolean ground=p.onGround() || p.isPassenger() || p.isInWaterOrBubble() || p.isInLava() || p.onClimbable();
+        int air=data.getInt(AIR), next=ground?0:Math.min(20,air+1);
+        if (next!=air) data.putInt(AIR,next);
+    }
+    /** A jump ends sooner, and a fall is faster than this. */
+    private static boolean hovers(Player p) {
+        return p.getPersistentData().getInt(AIR)>=20 && p.getKnownMovement().y>-.25;
+    }
+    private static boolean soars(Player p) {
+        var mount=p.getVehicle();
+        if (mount!=null) return mount.getControllingPassenger()==p && !mount.onGround() && !mount.isInWaterOrBubble()
+            && (mount.isNoGravity() || mount instanceof net.minecraft.world.entity.animal.FlyingAnimal);
+        return p.getAbilities().flying || p.isFallFlying() || hovers(p);
+    }
+    /** Ground speed is an attribute, but every kind of flight has its own physics. The wind stretches the step instead. */
+    public static Vec3 gust(Entity e,Vec3 step) {
+        var pilot=e instanceof Player p?p:e.getControllingPassenger() instanceof Player p?p:null;
+        if (pilot==null || pilot.isSpectator() || pilot.isSwimming() || Hat.worn(pilot)!=Kind.PUFF || pilot.getRootVehicle()!=e || !soars(pilot)) return step;
+        var wind=pilot.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(WIND);
+        if (wind==null) return step;
+        double more=1+wind.amount();
+        // Without wings only the way forward grows, so jumps and lifts keep their height.
+        boolean wings=e!=pilot || pilot.getAbilities().flying || pilot.isFallFlying();
+        return step.multiply(more,wings?more:1,more);
     }
 
     /** At full speed the wind carries a runner over water. The modifier is synced, so both sides agree. */
@@ -151,6 +186,11 @@ public final class HatPowers {
 
     // ---- being hurt
 
+    /** Ice is brittle: whoever is frozen takes half as much again. */
+    private static void brittle(LivingIncomingDamageEvent event) {
+        if (event.getEntity().hasEffect(FROST) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY))
+            event.setAmount(event.getAmount()*1.5f);
+    }
     private static void incoming(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel l)) return;
         var source=event.getSource();
@@ -240,30 +280,29 @@ public final class HatPowers {
 
     // ---- hitting
 
-    private static final class Quills { int count; float sum; long last; }
-    private static final Map<LivingEntity,Map<UUID,Quills>> PINNED=new WeakHashMap<>();
+    /** The chance in percent to pass on the potion in the hat: 10, and 10 more for every grown thorn mushroom nearby. */
+    static int infect(ServerLevel l,Player p) {
+        int[] chance={10};
+        Habitat.nearby(l,p.blockPosition(),Hat.REACH,root -> {
+            var s=root.getBlockState();
+            if (s.is(Kind.PRICKLE.cap()) && s.getValue(Cap.AGE)==2) chance[0]+=10;
+        });
+        return Math.min(100,chance[0]);
+    }
 
     private static void damaged(LivingDamageEvent.Post event) {
         var source=event.getSource();
-        // Only real swings count. Waves and needles must not feed themselves.
+        // Only real swings count. Waves and potions must not feed themselves.
         if (event.getNewDamage()<=0 || !(event.getEntity().level() instanceof ServerLevel l) || !source.is(DamageTypeTags.IS_PLAYER_ATTACK)
             || !(source.getDirectEntity() instanceof Player p) || event.getEntity()==p) return;
         var victim=event.getEntity();
         switch (Hat.worn(p)) {
             case WICK -> stoke(l,p,victim);
             case PRICKLE -> {
-                var quills=PINNED.computeIfAbsent(victim,v -> new HashMap<>()).computeIfAbsent(p.getUUID(),u -> new Quills());
-                if (l.getGameTime()-quills.last>300) { quills.count=0; quills.sum=0; }
-                quills.last=l.getGameTime();
-                quills.sum+=event.getNewDamage();
-                Mycelium.effect(victim,NEEDLES,300,0);
-                if (++quills.count<10) return;
-                float burst=quills.sum*.5f;
-                quills.count=0;
-                quills.sum=0;
-                l.sendParticles(ParticleTypes.CRIT,victim.getX(),victim.getY(.5),victim.getZ(),30,.4,.5,.4,.3);
-                l.playSound(null,victim.getX(),victim.getY(),victim.getZ(),SoundEvents.TRIDENT_HIT,SoundSource.PLAYERS,1,.7f);
-                if (victim.isAlive()) victim.hurt(p.damageSources().source(THORN,p),burst);
+                var dose=Hat.dose(p.getItemBySlot(EquipmentSlot.HEAD));
+                if (dose.isEmpty() || !victim.isAlive() || l.random.nextInt(100)>=infect(l,p)) return;
+                Spores.dose(l,p.position(),p,dose,victim);
+                l.playSound(null,victim.getX(),victim.getY(),victim.getZ(),SoundEvents.SPLASH_POTION_BREAK,SoundSource.PLAYERS,.6f,1.3f);
             }
             case null, default -> {}
         }
@@ -390,6 +429,9 @@ public final class HatPowers {
         int xp=0;
         for (var q:BlockPos.betweenClosed(center.offset(-BLAST_RADIUS,-BLAST_RADIUS,-BLAST_RADIUS),center.offset(BLAST_RADIUS,BLAST_RADIUS,BLAST_RADIUS))) {
             if (q.equals(center) || !l.hasChunkAt(q)) continue;
+            // Like dynamite: the middle always goes, the edge is ragged and the corners stay.
+            double reach=2.4*(.7+l.random.nextDouble()*.6);
+            if (q.distSqr(center)>reach*reach) continue;
             var at=q.immutable();
             var state=l.getBlockState(at);
             // Fluids stay, and so does anything with contents, unbreakable or too hard for this pickaxe.

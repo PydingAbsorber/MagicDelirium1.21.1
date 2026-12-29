@@ -1,23 +1,25 @@
 package dev.pyding.delirium.mushroom;
 
+import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.worldgen.Habitat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.FireworkRocketEntity;
-import net.minecraft.world.item.*;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
-/** The lift above an enhanced wind mushroom. Look up to rise and down to descend. */
+/** The lift above an enhanced wind mushroom. Look up to rise and down to descend. Elytra carry its wind away with them. */
 public final class Updraft {
     private static final int HEIGHT=30, WAKE=6;
-    private static final String BOOST=ID+".draftAt";
+    /** A minute of tailwind is about two kilometres of flight. */
+    private static final int TAILWIND_TICKS=1200;
 
     public static void ride(Player p) {
         if (p.getAbilities().flying || p.isPassenger() || p.isInWaterOrBubble() || p.isInLava() || p.isSleeping() || p.hasEffect(SLEEP)) return;
         if (p.isFallFlying()) {
-            if (p.level() instanceof ServerLevel l && p.tickCount%2==0) boost(l,p);
+            if (p.level() instanceof ServerLevel l && p.tickCount%2==0) load(l,p);
+            glide(p);
             return;
         }
         boolean up=p.getXRot()<-30, down=p.getXRot()>30;
@@ -51,15 +53,26 @@ public final class Updraft {
         return best;
     }
 
-    private static void boost(ServerLevel l,Player p) {
-        var data=p.getPersistentData();
-        if (data.getLong(BOOST)>l.getGameTime()) return;
+    /** The same push as a firework rocket gives. Sneaking folds the wind away for a slow landing. */
+    private static void glide(Player p) {
+        if (!p.hasEffect(TAILWIND) || p.isShiftKeyDown()) return;
+        var look=p.getLookAngle();
+        var v=p.getDeltaMovement();
+        p.setDeltaMovement(v.add(look.scale(.1)).add(look.scale(1.5).subtract(v).scale(.5)));
+        if (p.level() instanceof ServerLevel l && p.tickCount%3==0)
+            l.sendParticles(Flourish.motes.get(Kind.PUFF).get(),p.getX(),p.getY()+.3,p.getZ(),2,.3,.2,.3,.02);
+    }
+
+    private static void load(ServerLevel l,Player p) {
+        var wind=p.getEffect(TAILWIND);
+        if (wind!=null && wind.getDuration()>TAILWIND_TICKS-20) return;
         for (var root:Habitat.around(l,p.blockPosition(),HEIGHT+WAKE)) {
             var at=root.getBlockPos();
             double dx=p.getX()-at.getX()-.5,dz=p.getZ()-at.getZ()-.5,dy=p.getY()-at.getY();
-            if (!root.getBlockState().is(Kind.PUFF.cap()) || !root.boosted() || dx*dx+dz*dz>WAKE*WAKE || dy<-3 || dy>HEIGHT) continue;
-            data.putLong(BOOST,l.getGameTime()+40);
-            l.addFreshEntity(new FireworkRocketEntity(l,new ItemStack(Items.FIREWORK_ROCKET),p));
+            if (!root.getBlockState().is(Kind.PUFF.cap()) || root.getBlockState().getValue(Cap.AGE)<2 || !root.boosted() || !root.friend(p)
+                || dx*dx+dz*dz>WAKE*WAKE || dy<-3 || dy>HEIGHT) continue;
+            p.addEffect(new MobEffectInstance(TAILWIND,TAILWIND_TICKS));
+            if (wind==null) Flourish.echo(p,Kind.PUFF,.6f);
             return;
         }
     }

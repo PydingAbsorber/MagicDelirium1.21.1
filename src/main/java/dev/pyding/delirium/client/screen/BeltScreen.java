@@ -32,9 +32,8 @@ public final class BeltScreen extends AbstractContainerScreen<BeltMenu> {
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         if (!(e.getItemStack().getItem() instanceof Elixir) || !Minecraft.getInstance().isSameThread() || !Screen.hasShiftDown()) return;
         var s=BrewStats.of(e.getItemStack());
-        e.getToolTip().add(tr("power",s.power()).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
-        e.getToolTip().add(tr("radius",s.radius()).copy().withStyle(net.minecraft.ChatFormatting.GREEN));
-        e.getToolTip().add(tr("duration",s.duration()).copy().withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+        e.getToolTip().add(BrewStats.price(s.power(),s.radius(),s.duration()));
+        e.getToolTip().add(Elixir.gains(e.getItemStack()));
     }
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent e) {
         var mc=Minecraft.getInstance();

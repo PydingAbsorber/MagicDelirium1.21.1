@@ -43,7 +43,6 @@ public final class Dialogue {
     private static final Map<BlockPos,Line> lines=new LinkedHashMap<>();
     private static final Matrix4f view=new Matrix4f();
     private static ClientLevel world;
-    private static final net.minecraft.resources.ResourceLocation BUBBLE=id("bubble"), TAIL=id("bubble_tail"), PLATE=id("bubble_name");
 
     public static void offer(Whisper message) {
         var level=Minecraft.getInstance().level;
@@ -56,11 +55,13 @@ public final class Dialogue {
         // A mushroom has one mouth: a new line cuts the old one short.
         if (current!=null && current.voice!=null) sounds.stop(current.voice);
         if (lines.size()>=12) lines.remove(lines.keySet().iterator().next());
-        var line=new Line(message.key(),level.getGameTime()+80);
+        // Everyone hears the same line, but each player decides alone whether it is censored.
+        var key=message.key()+(CLEAN.get()?".clean":"");
+        var line=new Line(key,level.getGameTime()+80);
         lines.put(message.pos(),line);
-        var kind=speaker(message.key());
+        var kind=speaker(key);
         if (kind==null) return;
-        line.voice=new Murmur(message.pos(),kind,tr(message.key()).getString(),message.key().hashCode());
+        line.voice=new Murmur(message.pos(),kind,tr(key).getString(),key.hashCode());
         sounds.play(line.voice);
     }
 
@@ -109,25 +110,34 @@ public final class Dialogue {
             int cx=(int)Math.round(line.x),cy=(int)Math.round(line.y);
             var text=mc.font.split(tr(line.key),Math.min(146,g.guiWidth()-28));
             var kind=speaker(line.key);
+            if (kind==null) return;
             int width=text.stream().mapToInt(mc.font::width).max().orElse(1)+20;
-            if (kind!=null) width=Math.max(width,mc.font.width(kind.cap().getName())+23);
-            int h=HEAD+FOOT-1+10*text.size();
-            int x=Math.clamp(cx-width/2,3,g.guiWidth()-width-3);
+            width=fit(Math.max(width,mc.font.width(kind.cap().getName())+34));
+            int content=HEAD+FOOT-1+10*text.size(),h=fit(content);
+            // A minimized window is only a few pixels wide.
+            if (width+2*MARGIN>g.guiWidth()) return;
+            int x=Math.clamp(cx-width/2,MARGIN,g.guiWidth()-width-MARGIN);
             int y=cy-h-POINT;
             if (line.command()) y=Math.max(CREST+1,y);
-            for (int[] r:occupied) if (x<r[2] && x+width>r[0] && y-CREST<r[3] && y+h+POINT>r[1]) y=r[1]-h-POINT;
+            for (int[] r:occupied) {
+                if (x-MARGIN>=r[2] || x+width+MARGIN<=r[0] || y-CREST>=r[3] || y+h+POINT<=r[1]) continue;
+                // Step aside while the tail still reaches the speaker, otherwise climb above the neighbour.
+                int aside=cx<(r[0]+r[2])/2?r[0]-width-MARGIN:r[2]+MARGIN;
+                if (aside>=MARGIN && aside+width<=g.guiWidth()-MARGIN && cx>=aside+15 && cx<=aside+width-16) x=aside;
+                else y=r[1]-h-POINT;
+            }
             if (y<=CREST) return;
             if (line.replyAt==0 && line.command()) {
                 line.replyAt=now+40;
                 line.until=now+80;
             }
-            occupied.add(new int[]{x,y-CREST,x+width,y+h+POINT});
+            occupied.add(new int[]{x-MARGIN,y-CREST,x+width+MARGIN,y+h+POINT});
             g.pose().pushPose();
             g.pose().translate(x==cx-width/2?line.x-cx:0,line.y-cy,0);
-            bubble(g,x,y,width,h,Math.clamp(cx,x+14,x+width-15),kind);
-            int row=y+HEAD;
+            bubble(g,x,y,width,h,Math.clamp(cx,x+15,x+width-16),kind);
+            int row=y+HEAD+(h-content)/2;
             for (var part:text) {
-                g.drawString(mc.font,part,x+(width-mc.font.width(part)+1)/2,row,0xff4a2230,false);
+                g.drawString(mc.font,part,x+(width-mc.font.width(part)+1)/2,row,ink(kind),false);
                 row+=10;
             }
             g.pose().popPose();
@@ -135,15 +145,50 @@ public final class Dialogue {
     }
 
     /** Top edge to the text and text to the bottom edge. The name plate stands above the frame. */
-    private static final int HEAD=11, FOOT=8, CREST=8, POINT=7;
+    private static final int HEAD=11, FOOT=8, CREST=8, POINT=8;
+    /** Flames, icicles and spikes stick out of the frame by up to this much. */
+    private static final int MARGIN=8;
+    /** The ornament repeats every 8 pixels, so a frame of such a size never cuts it in half. */
+    private static final int STEP=8;
+    private static int fit(int size) { return (size+STEP-1)/STEP*STEP; }
 
     private static void bubble(GuiGraphics g,int x,int y,int w,int h,int tip,Kind kind) {
-        g.blitSprite(BUBBLE,x,y,w,h);
-        g.blitSprite(TAIL,tip-6,y+h-4,13,11);
-        if (kind==null) return;
+        var frame="bubble/"+kind.id();
+        g.blitSprite(id(frame),x-MARGIN,y-MARGIN,w+2*MARGIN,h+2*MARGIN);
+        g.blitSprite(id(frame+"_tail"),tip-7,y+h-5,15,13);
         var font=Minecraft.getInstance().font;
         var name=kind.cap().getName();
-        g.blitSprite(PLATE,x+6,y-7,font.width(name)+11,13);
-        g.drawString(font,name,x+12,y-4,0xffffe7b0,false);
+        g.blitSprite(id(frame+"_name"),x+6,y-7,font.width(name)+11,13);
+        g.drawString(font,name,x+12,y-4,title(kind),false);
+    }
+
+    private static int title(Kind kind) {
+        return switch (kind) {
+            case ZOMBIUM -> 0xffffe3a6;
+            case SNOT -> 0xfff2ff9b;
+            case FUSE -> 0xffffd9a8;
+            case CHILL -> 0xffd8fbff;
+            case PUFF -> 0xfffff0e0;
+            case PRICKLE -> 0xffeaf3a4;
+            case HICCUP -> 0xffa8fff2;
+            case DOZE -> 0xffffe9b0;
+            case MINT -> 0xffffe98a;
+            case WICK -> 0xffffd76a;
+        };
+    }
+
+    private static int ink(Kind kind) {
+        return switch (kind) {
+            case ZOMBIUM -> 0xff4e1428;
+            case SNOT -> 0xff23382a;
+            case FUSE -> 0xff2c2233;
+            case CHILL -> 0xff23285e;
+            case PUFF -> 0xff55294f;
+            case PRICKLE -> 0xff22382c;
+            case HICCUP -> 0xff2b1f5c;
+            case DOZE -> 0xff452a58;
+            case MINT -> 0xff54283a;
+            case WICK -> 0xff501630;
+        };
     }
 }

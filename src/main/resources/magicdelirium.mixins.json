@@ -6,6 +6,7 @@
     "GogglesMixin",
     "MushroomIngredientMixin",
     "SuspiciousStewMixin",
+    "TailwindMixin",
     "WaterRunnerMixin"
   ],
   "injectors": {

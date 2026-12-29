@@ -91,13 +91,12 @@ public final class Ember extends SmallFireball {
         return false;
     }
 
-    public static void scorch(LivingEntity e,int ticks,int power) {
-        if (ticks<=0 || power<=-4) return;
-        Mycelium.effect(e,MagicDelirium.SCORCH,ticks,Math.min(power,16)+3);
+    public static void scorch(LivingEntity e,int ticks,int percent) {
+        if (percent>0) Mycelium.effect(e,MagicDelirium.SCORCH,ticks,Math.min(percent,100)-1);
     }
 
     public static void healing(LivingHealEvent event) {
         var burn=event.getEntity().getEffect(MagicDelirium.SCORCH);
-        if (burn!=null) event.setAmount(event.getAmount()*Math.max(0,19-burn.getAmplifier())/20f);
+        if (burn!=null) event.setAmount(event.getAmount()*Math.max(0,99-burn.getAmplifier())/100f);
     }
 }

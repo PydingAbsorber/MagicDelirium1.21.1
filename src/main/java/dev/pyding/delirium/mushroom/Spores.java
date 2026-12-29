@@ -1,6 +1,7 @@
 package dev.pyding.delirium.mushroom;
 
 import dev.pyding.delirium.brewing.BrewStats;
+import dev.pyding.delirium.brewing.Draught;
 import dev.pyding.delirium.brewing.Elixir;
 import dev.pyding.delirium.brewing.Splash;
 import dev.pyding.delirium.effect.Flourish;
@@ -8,36 +9,33 @@ import dev.pyding.delirium.effect.Slumber;
 import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.worldgen.Habitat;
 import net.minecraft.core.*;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.projectile.*;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
 public final class Spores {
-    private static final String ICE=ID+".snow", HARD=ID+".hardSnow", CHILLS=ID+".chills", THAWED=ID+".thawedAt";
+    private static final int GUARD=12;
+    private static final String ICE=ID+".snow", HARD=ID+".hardSnow", THAWED=ID+".thawedAt";
 
     /** Enhanced snowballs hurt only those who came to fight. Livestock and guests get the harmless kind. */
     static boolean hostile(LivingEntity e) {
         return e instanceof net.minecraft.world.entity.monster.Enemy
             || e instanceof Mob mob && mob.getTarget() instanceof net.minecraft.world.entity.player.Player;
     }
-    /** Every third hard snowball freezes for 3 seconds, then the victim gets 3 seconds of rest. */
+    /** A hard snowball freezes for 3 seconds, then the victim gets 3 seconds of rest. */
     private static void harden(ServerLevel l,LivingEntity e) {
         var data=e.getPersistentData();
         long now=l.getGameTime();
         if (data.getLong(THAWED)>now) return;
-        int chills=data.getInt(CHILLS)+1;
-        data.putInt(CHILLS,chills%3);
-        if (chills<3) return;
         data.putLong(THAWED,now+120);
         dev.pyding.delirium.effect.HatPowers.freeze(e,60);
         l.sendParticles(ParticleTypes.SNOWFLAKE,e.getX(),e.getY(.5),e.getZ(),20,.3,.5,.3,.03);
@@ -62,7 +60,7 @@ public final class Spores {
                 damage*=.5f;
                 e.invulnerableTime=0;
             }
-            Ember.scorch(e,120,ball.fierce?16:1);
+            Ember.scorch(e,120,ball.fierce?100:25);
             e.igniteForSeconds(6);
             // Flames cannot hurt a warden or a zombified piglin, but the blast can.
             var source=e.fireImmune()?l.damageSources().explosion(ball,null):l.damageSources().fireball(ball,null);
@@ -86,6 +84,28 @@ public final class Spores {
         l.addFreshEntity(ball);
     }
 
+    /** An enhanced ice mushroom knocks down everything monsters shoot nearby. */
+    static void intercept(ServerLevel l,BlockPos p) {
+        var from=p.getCenter();
+        for (var shot:l.getEntitiesOfClass(Projectile.class,new AABB(p).inflate(GUARD),s -> s.isAlive()
+                && s.getOwner() instanceof net.minecraft.world.entity.monster.Enemy && !dev.pyding.delirium.effect.Allies.is(s.getOwner())
+                && s.distanceToSqr(from)<=GUARD*GUARD && !resting(s))) {
+            var way=shot.position().subtract(from);
+            for (int i=1;i<=8;i++) {
+                var at=from.add(way.scale(i/8.0));
+                l.sendParticles(ParticleTypes.SNOWFLAKE,at.x,at.y,at.z,1,0,0,0,0);
+            }
+            l.sendParticles(ParticleTypes.ITEM_SNOWBALL,shot.getX(),shot.getY(),shot.getZ(),8,.1,.1,.1,.05);
+            l.playSound(null,shot.getX(),shot.getY(),shot.getZ(),net.minecraft.sounds.SoundEvents.GLASS_BREAK,
+                net.minecraft.sounds.SoundSource.BLOCKS,.5f,1.7f);
+            shot.discard();
+        }
+    }
+    /** Arrows stuck in a wall are no threat. */
+    private static boolean resting(Projectile s) {
+        return s.tickCount>1 && s.position().distanceToSqr(s.xo,s.yo,s.zo)<1e-4;
+    }
+
     // Cross-shaped plants have no collision box. Check the swept path of spit.
     public static void crossing(net.neoforged.neoforge.event.tick.EntityTickEvent.Pre event) {
         if (!(event.getEntity() instanceof LlamaSpit shot) || !(shot.level() instanceof ServerLevel l)
@@ -107,7 +127,8 @@ public final class Spores {
             if (hit instanceof EntityHitResult entity && entity.getEntity() instanceof LivingEntity e) {
                 Slumber.hit(e);
                 e.clearFire();
-                boolean hard=shot.getPersistentData().getBoolean(HARD);
+                // A villager in the way gets the harmless kind.
+                boolean hard=shot.getPersistentData().getBoolean(HARD) && hostile(e);
                 float damage=(hard?3:0)+(e instanceof Blaze?1:0);
                 if (e.hurt(l.damageSources().thrown(shot,null),damage) && e.isDeadOrDying())
                     Habitat.grow(l,e.blockPosition(),Kind.CHILL);
@@ -124,10 +145,9 @@ public final class Spores {
         Habitat.nearby(l,center,radius,root -> {
             var pos=root.getBlockPos();
             var block=root.getBlockState().getBlock();
-            if (shot instanceof ThrownPotion bottle && block==Kind.FUSE.cap()) {
+            if (shot instanceof ThrownPotion bottle && block==Kind.PRICKLE.cap()) {
                 var dose=bottle.getItem();
-                if (!(dose.getItem() instanceof Elixir) &&
-                    !dose.getOrDefault(DataComponents.POTION_CONTENTS,PotionContents.EMPTY).hasEffects()) return;
+                if (!harmful(dose)) return;
                 root.infusion=dose.copyWithCount(1);
                 root.setChanged();
                 l.sendParticles(ParticleTypes.WITCH,pos.getX()+.5,pos.getY()+.6,pos.getZ()+.5,15,.2,.2,.2,.03);
@@ -137,18 +157,36 @@ public final class Spores {
         });
     }
 
-    static void burst(ServerLevel l,BlockPos p,ItemStack dose,java.util.List<LivingEntity> crowd) {
-        if (dose.isEmpty()) return;
+    /** Only what harms can be soaked up or put in a hat. Every potion of this mod that can be thrown does. */
+    public static boolean harmful(ItemStack dose) {
+        if (dose.getItem() instanceof Elixir elixir) return Splash.color(elixir.kind)!=0;
+        for (var effect:Draught.effects(dose))
+            if (effect.getEffect().value().getCategory()==MobEffectCategory.HARMFUL) return true;
+        return false;
+    }
+    /** A prick or a blow repeats the harmful side of the potion on its victim. */
+    public static void dose(ServerLevel l,Vec3 from,net.minecraft.world.entity.player.Player owner,ItemStack dose,LivingEntity e) {
+        if (!e.isAlive()) return;
+        // The blow has just landed. Let the potion hurt as well, but leave no gap for a second blow.
+        int pause=e.invulnerableTime;
+        float last=e.lastHurt;
+        e.invulnerableTime=0;
+        spill(l,from,owner,dose,e);
+        e.invulnerableTime=pause;
+        e.lastHurt=last;
+    }
+    private static void spill(ServerLevel l,Vec3 from,net.minecraft.world.entity.player.Player owner,ItemStack dose,LivingEntity e) {
         if (dose.getItem() instanceof Elixir elixir) {
-            Splash.burst(l,elixir.kind,p.getCenter(),null,Elixir.SHARE.equals(Elixir.finish(dose))?15:9,BrewStats.of(dose));
+            Splash.strike(l,elixir.kind,from,owner,e,BrewStats.of(dose).endless());
+            l.sendParticles(Flourish.motes.get(elixir.kind).get(),e.getX(),e.getY(.6),e.getZ(),8,.25,.3,.25,.04);
             return;
         }
-        var contents=dose.getOrDefault(DataComponents.POTION_CONTENTS,PotionContents.EMPTY);
-        for (var e:crowd) if (e.isAlive()) for (var effect:contents.getAllEffects()) {
+        for (var effect:Draught.effects(dose)) {
             var type=effect.getEffect().value();
-            if (type.isInstantenous()) type.applyInstantenousEffect(null,null,e,effect.getAmplifier(),1);
+            if (type.getCategory()!=MobEffectCategory.HARMFUL) continue;
+            if (type.isInstantenous()) type.applyInstantenousEffect(owner,owner,e,effect.getAmplifier(),1);
             else e.addEffect(new MobEffectInstance(effect));
         }
-        l.levelEvent(2002,p,contents.getColor());
+        l.sendParticles(ParticleTypes.WITCH,e.getX(),e.getY(.6),e.getZ(),8,.25,.3,.25,.03);
     }
 }

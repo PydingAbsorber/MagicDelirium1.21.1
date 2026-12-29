@@ -20,9 +20,8 @@ public record Lift(boolean forward) implements CustomPacketPayload {
     }
     @Override public Type<Lift> type() { return TYPE; }
 
-    public static void start(Player p,int power,double range,int ticks) {
+    public static void start(Player p,int charges,double range,int ticks) {
         var data=p.getPersistentData();
-        int charges=Math.max(0,1+Math.floorDiv(power,10));
         data.putInt(JUMPS,charges);
         data.putDouble(RANGE,range);
         p.removeEffect(MagicDelirium.SECOND_WIND);
@@ -32,7 +31,7 @@ public record Lift(boolean forward) implements CustomPacketPayload {
     }
 
     // Invert vanilla ascent: move, subtract gravity, then apply vertical drag.
-    private static double speed(double height) {
+    public static double speed(double height) {
         double velocity=0, distance=0, step=1, interval=.08;
         while (distance<height && velocity<3.9) {
             double remaining=(height-distance)/step;

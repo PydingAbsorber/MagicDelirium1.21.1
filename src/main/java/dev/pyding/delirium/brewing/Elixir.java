@@ -77,6 +77,51 @@ public final class Elixir extends Item {
             tooltip.add(tr("tooltip.goggles").copy().withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
     }
 
+    /** What the stats of this very bottle come to: the effect, the area in blocks and the time in seconds. */
+    public static net.minecraft.network.chat.Component gains(ItemStack stack) {
+        var kind=((Elixir)stack.getItem()).kind;
+        var s=BrewStats.of(stack);
+        boolean share=SHARE.equals(finish(stack));
+        Object[] power=switch (kind) {
+            case ZOMBIUM -> new Object[]{percent(s.strength(1))};
+            case SNOT -> new Object[]{percent(1-s.drag())};
+            case FUSE -> new Object[]{s.boom()};
+            case CHILL -> new Object[]{percent(s.shield())};
+            case PUFF -> new Object[]{s.jumps()};
+            case PRICKLE -> new Object[]{percent(s.reflection())};
+            case HICCUP -> new Object[]{Math.round(s.strength(12))};
+            case DOZE -> new Object[]{number(s.strength(1))};
+            case MINT -> new Object[]{s.gold()};
+            case WICK -> new Object[]{s.burn(),s.wither()};
+        };
+        double range=switch (kind) {
+            case CHILL -> s.range(share?26:20);
+            case MINT -> s.range(20);
+            case PUFF -> s.range(4);
+            case PRICKLE,DOZE -> share?s.range(6):-1;
+            default -> s.range(share?15:9);
+        };
+        int ticks=switch (kind) {
+            case ZOMBIUM -> s.ticks(160,1200);
+            case SNOT -> s.ticks(200,1200);
+            case FUSE -> -1;
+            case HICCUP -> s.ticks(60,200);
+            case WICK -> s.ticks(200,600);
+            case PUFF -> s.ticks(400);
+            case MINT -> s.ticks(900);
+            default -> s.ticks(1200);
+        };
+        var line=net.minecraft.network.chat.Component.empty().append(tr("gain."+kind.id(),power).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
+        if (range>=0) line.append("  ").append(tr(kind==Kind.PUFF?"gain.height":"gain.range",number(range)).copy().withStyle(net.minecraft.ChatFormatting.GREEN));
+        if (ticks>=0) line.append("  ").append(tr("gain.time",Math.round(ticks/20d)).copy().withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
+        return line;
+    }
+    private static long percent(double share) { return Math.round(100*share); }
+    private static String number(double value) {
+        long tenths=Math.round(10*value);
+        return tenths%10==0?String.valueOf(tenths/10):tenths/10+"."+tenths%10;
+    }
+
     @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity e) {
         if (!(e instanceof Player p) || Splash.color(kind)!=0) return stack;
         if (level.isClientSide) return stack;
@@ -125,11 +170,11 @@ public final class Elixir extends Item {
         Habitat.cool(level,p.blockPosition(),radius,false);
         for (var target:nearby(level,LivingEntity.class,p.position(),radius,e->!e.isSpectator())) {
             target.clearFire();
-            if (target instanceof Blaze) target.hurt(level.damageSources().indirectMagic(p,p),stats.strength(10));
+            if (target instanceof Blaze) target.hurt(level.damageSources().indirectMagic(p,p),stats.bonus(10,5));
             if (target instanceof Player) {
                 effect(target,MobEffects.FIRE_RESISTANCE,stats.ticks(1200),0);
                 effect(target,MobEffects.DAMAGE_RESISTANCE,stats.ticks(1200),1);
-                target.getPersistentData().putFloat(COLD,stats.strength(1));
+                target.getPersistentData().putFloat(COLD,(float)(stats.shield()/.4));
                 target.getPersistentData().putLong(COLD_END,level.getGameTime()+stats.ticks(1200));
             }
         }
@@ -138,9 +183,9 @@ public final class Elixir extends Item {
     private void apply(Player p,BrewStats stats) {
         var data=p.getPersistentData();
         switch (kind) {
-            case PUFF -> Lift.start(p,stats.power(),stats.range(4),stats.ticks(400));
+            case PUFF -> Lift.start(p,stats.jumps(),stats.range(4),stats.ticks(400));
             case PRICKLE -> {
-                data.putDouble(REFLECT,Math.max(0,(4d+stats.power())/10));
+                data.putDouble(REFLECT,stats.reflection());
                 effect(p,MIRROR,stats.ticks(1200),0);
             }
             case DOZE -> {
@@ -149,11 +194,20 @@ public final class Elixir extends Item {
             }
             case MINT -> {
                 data.putDouble(SCAN,stats.range(20));
-                data.putInt(GOLD,Math.max(0,stats.power()));
+                data.putInt(GOLD,stats.gold());
                 data.putInt(GLOW,Math.round(stats.strength(30)));
                 effect(p,RADAR,stats.ticks(900),0);
             }
             default -> {}
+        }
+    }
+
+    private static void bounty(LivingDropsEvent event,Item gold,int count) {
+        var e=event.getEntity();
+        for (;count>0;count-=64) {
+            var drop=new net.minecraft.world.entity.item.ItemEntity(e.level(),e.getX(),e.getY(),e.getZ(),new ItemStack(gold,Math.min(count,64)));
+            drop.setDefaultPickUpDelay();
+            event.getDrops().add(drop);
         }
     }
 
@@ -165,13 +219,10 @@ public final class Elixir extends Item {
         if (data.getLong(AUDITED)<=level.getGameTime()) return;
         // Protect against malformed item components spawning millions of entities.
         int gold=Math.min(data.getInt(GOLD),65536);
-        while (gold>0) {
-            var stack=new ItemStack(Items.GOLD_NUGGET,Math.min(gold,64));
-            var drop=new net.minecraft.world.entity.item.ItemEntity(level,mob.getX(),mob.getY(),mob.getZ(),stack);
-            drop.setDefaultPickUpDelay();
-            event.getDrops().add(drop);
-            gold-=stack.getCount();
-        }
+        // Nine nuggets make an ingot, nine ingots make a block.
+        bounty(event,Items.GOLD_BLOCK,gold/81);
+        bounty(event,Items.GOLD_INGOT,gold%81/9);
+        bounty(event,Items.GOLD_NUGGET,gold%9);
     }
 
     public static void tick(EntityTickEvent.Post event) {

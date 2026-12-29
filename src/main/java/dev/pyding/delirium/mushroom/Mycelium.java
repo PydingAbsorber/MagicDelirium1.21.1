@@ -31,6 +31,7 @@ import static dev.pyding.delirium.MagicDelirium.*;
 
 public final class Mycelium extends BlockEntity {
     private static final String INFECTED = ID + ".infectedUntil";
+    private static final int HURL=30;
     private long nextPower, nextTalk, nextAggro, nextWarning;
     private long nextDebate, nextFx, retry;
     private int moteDelay, replyVariant, turn;
@@ -51,6 +52,16 @@ public final class Mycelium extends BlockEntity {
     private LivingEntity prey;
     private Set<UUID> burned;
     private long fuse;
+    /** A planted explosive mushroom is harmless until this moment, even in a chain reaction. */
+    private long armed;
+    private static final int ARMING=80;
+    /** Since when a grown explosive mushroom has been waiting. An enhanced one gains up to +200% damage in a minute. */
+    private long ripe;
+    private static final int CHARGING=1200;
+    /** Thorny vines to other enhanced mushrooms, by the position of the other end. */
+    final Map<BlockPos,Bramble> vines=new HashMap<>();
+    /** Client side: whole vines and how many times each was hit. */
+    public final Map<BlockPos,Integer> brambles=new HashMap<>();
     private final Map<BlockPos,Integer> cooling=new HashMap<>();
 
     private Kind kind() { return ((Cap)getBlockState().getBlock()).kind; }
@@ -72,6 +83,9 @@ public final class Mycelium extends BlockEntity {
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag=new CompoundTag();
         saveOwner(tag);
+        var ends=vines.entrySet().stream().filter(v -> worldPosition.compareTo(v.getKey())<0 && v.getValue().shown()).toList();
+        tag.putLongArray("vines",ends.stream().mapToLong(v -> v.getKey().asLong()).toArray());
+        tag.putIntArray("torn",ends.stream().mapToInt(v -> v.getValue().hits).toArray());
         return tag;
     }
     @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
@@ -103,6 +117,7 @@ public final class Mycelium extends BlockEntity {
         if (!infusion.isEmpty()) tag.put("brew",infusion.save(registries));
         tag.putInt("hits",hits);
         tag.putLong("until",sleepingUntil);
+        tag.putLong("ripe",ripe);
         saveOwner(tag);
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries) {
@@ -110,6 +125,11 @@ public final class Mycelium extends BlockEntity {
         infusion=ItemStack.parseOptional(registries,tag.getCompound("brew"));
         hits=tag.getInt("hits");
         sleepingUntil=tag.getLong("until");
+        ripe=tag.getLong("ripe");
+        brambles.clear();
+        var ends=tag.getLongArray("vines");
+        var torn=tag.getIntArray("torn");
+        for (int i=0;i<ends.length && i<torn.length;i++) brambles.put(BlockPos.of(ends[i]),torn[i]);
         owner=tag.hasUUID("owner")?tag.getUUID("owner"):null;
         label=tag.getString("label");
         biome=tag.getString("biome");
@@ -140,18 +160,22 @@ public final class Mycelium extends BlockEntity {
     }
 
     private static Whisper message(BlockPos pos,Kind k,String key,int variant) {
-        return new Whisper(pos.immutable(),"voice."+k.id()+"."+key+(variant==0?"":".alt")+(CLEAN.get()?".clean":""));
+        return new Whisper(pos.immutable(),"voice."+k.id()+"."+key+(variant==0?"":".alt"));
     }
 
+    /** The mushroom answers whoever touched it, and everyone around hears the same words. */
     static void tell(Player player,BlockPos pos,Kind k,String key) {
         if (player instanceof ServerPlayer viewer)
-            PacketDistributor.sendToPlayer(viewer,message(pos,k,key,player.getRandom().nextInt(2)));
+            announce(viewer.serverLevel(),message(pos,k,key,player.getRandom().nextInt(2)));
+    }
+
+    private static void announce(ServerLevel l,Whisper packet) {
+        for (var p:l.players()) if (p.distanceToSqr(packet.pos().getCenter())<=144)
+            PacketDistributor.sendToPlayer(p,packet);
     }
 
     private void say(ServerLevel l,Kind k,String key,int variant) {
-        var packet=message(worldPosition,k,key,variant);
-        for (var p:l.players()) if (p.distanceToSqr(worldPosition.getCenter())<=144)
-            PacketDistributor.sendToPlayer(p,packet);
+        announce(l,message(worldPosition,k,key,variant));
     }
 
     private void speak(ServerLevel l,Kind k,String key) {
@@ -288,6 +312,8 @@ public final class Mycelium extends BlockEntity {
         var p=worldPosition;
         var center=p.getCenter();
         fuse=0;
+        float damage=strong?32*(1+2*charge(now)):16;
+        ripe=0;
         speak(l,Kind.FUSE,"trigger");
         l.setBlockAndUpdate(p,s.setValue(Cap.AGE,0));
         l.sendParticles(ParticleTypes.EXPLOSION_EMITTER,center.x,center.y,center.z,strong?3:1,strong?2:0,strong?.6:0,strong?2:0,0);
@@ -295,7 +321,7 @@ public final class Mycelium extends BlockEntity {
         for (var e : crowd) {
             // Flat health loss also skips absorption and hurt cooldown.
             Slumber.hit(e);
-            e.setHealth(Math.max(0, e.getHealth() - (strong?48:16)));
+            e.setHealth(Math.max(0, e.getHealth() - damage));
             e.hurtMarked = true;
             if (e.getHealth() <= 0) {
                 e.die(l.damageSources().genericKill());
@@ -303,25 +329,29 @@ public final class Mycelium extends BlockEntity {
             }
             else e.animateHurt(0);
         }
-        Spores.burst(l,p,infusion,crowd);
         if (strong) Habitat.nearby(l,p,6,m -> {
-            if (m!=this && m.fuse==0 && m.getBlockState().is(Kind.FUSE.cap()) && m.getBlockState().getValue(Cap.AGE)==2) m.fuse=now+4;
+            if (m!=this && m.fuse==0 && now>=m.armed && m.getBlockState().is(Kind.FUSE.cap()) && m.getBlockState().getValue(Cap.AGE)==2) m.fuse=now+4;
         });
     }
+
+    private float charge(long now) { return ripe==0?0:Math.clamp((now-ripe)/(float)CHARGING,0,1); }
 
     /** A mushroom set down again must not skip its cooldown: it takes root for at least one full pause between attacks. */
     void settle(Kind kind) {
         long now=level.getGameTime();
-        nextPower=now+(kind==Kind.HICCUP?100:40);
+        if (kind==Kind.FUSE) armed=now+ARMING;
+        nextPower=now+switch (kind) { case HICCUP -> 100; case FUSE -> ARMING; default -> 40; };
         nextAggro=now+160;
     }
 
     private List<LivingEntity> crowd(ServerLevel l,double reach) {
         var center=worldPosition.getCenter();
         return l.getEntitiesOfClass(LivingEntity.class, new AABB(worldPosition).inflate(reach),
-            e -> (e instanceof Mob || e instanceof Player) && e.isAlive() && !e.isSpectator()
-                && !(e instanceof Player pl && pl.isCreative()) && !friend(e) && !dev.pyding.delirium.effect.Allies.is(e)
-                && e.distanceToSqr(center) <= reach * reach);
+            e -> foe(e) && e.distanceToSqr(center) <= reach * reach);
+    }
+    boolean foe(LivingEntity e) {
+        return (e instanceof Mob || e instanceof Player) && e.isAlive() && !e.isSpectator()
+            && !(e instanceof Player pl && pl.isCreative()) && !friend(e) && !dev.pyding.delirium.effect.Allies.is(e);
     }
     private static boolean clear(ServerLevel l,Vec3 from,LivingEntity e) {
         return l.clip(new ClipContext(from,e.getBoundingBox().getCenter(),ClipContext.Block.COLLIDER,
@@ -344,6 +374,14 @@ public final class Mycelium extends BlockEntity {
         }
         // Sleep suppresses abilities, but mushrooms can still talk in their sleep.
         if ((now + p.hashCode()) % 40 == 0) talk(l,k,now);
+        if (k==Kind.PRICKLE) Bramble.tick(l,this,now);
+        if (k==Kind.FUSE) {
+            boolean grown=s.getValue(Cap.AGE)==2 && now>=armed;
+            if (!grown) ripe=0;
+            else if (ripe==0) { ripe=now; setChanged(); }
+            else if (now%10==0 && l.random.nextFloat()<charge(now) && boosted())
+                l.sendParticles(ParticleTypes.SMALL_FLAME,p.getX()+.5,p.getY()+.9,p.getZ()+.5,now-ripe<CHARGING?1:3,.12,.08,.12,.01);
+        }
         if (asleep(l)) return;
         if (startSeed) { startSeed=false; Habitat.grow(l,p,k); }
         // One more chance per tick at the vanilla random tick rate: twice as fast.
@@ -351,6 +389,7 @@ public final class Mycelium extends BlockEntity {
             l.setBlockAndUpdate(p,s.cycle(Cap.AGE));
             return;
         }
+        if (now<armed && now%4==0) l.sendParticles(ParticleTypes.SMOKE,p.getX()+.5,p.getY()+.9,p.getZ()+.5,2,.08,.05,.08,.01);
         if (fuse!=0 && now>=fuse && s.getValue(Cap.AGE)==2) {
             boolean strong=boosted();
             explode(l,s,now,strong,crowd(l,strong?6:3));
@@ -360,6 +399,7 @@ public final class Mycelium extends BlockEntity {
             shots--;
             if (prey==null || !prey.isAlive() || !Ember.launch(l,p,prey,true,burned)) shots=0;
         }
+        if (k==Kind.CHILL && s.getValue(Cap.AGE)==2 && boosted()) Spores.intercept(l,p);
         if (s.getValue(Cap.AGE) < 2 || now < nextPower) return;
         boolean strong=boosted();
         nextPower=now+switch (k) {
@@ -383,7 +423,7 @@ public final class Mycelium extends BlockEntity {
             case ZOMBIUM -> strong?14:7;
             case SNOT -> strong?10:5;
             case PRICKLE -> strong?8:5;
-            case CHILL -> strong?10:8;
+            case CHILL -> strong?16:8;
             case DOZE -> 10;
             default -> 5;
         };
@@ -466,9 +506,11 @@ public final class Mycelium extends BlockEntity {
                         if (!e.onGround()) continue;
                         fx(l,k,now);
                         Slumber.hit(e);
-                        e.setDeltaMovement(e.getDeltaMovement().multiply(1,0,1).add(0,1.34,0));
+                        // Enemies fly high and land hard. Everyone else gets a soft ride.
+                        boolean hurl=strong && (e instanceof Player || Spores.hostile(e));
+                        e.setDeltaMovement(e.getDeltaMovement().multiply(1,0,1).add(0,hurl?dev.pyding.delirium.network.Lift.speed(HURL):1.34,0));
                         e.hurtMarked=true;
-                        effect(e,MobEffects.SLOW_FALLING,75,0);
+                        if (!hurl) effect(e,MobEffects.SLOW_FALLING,75,0);
                     }
                     case PRICKLE -> {
                         if (!strong) { if (fast(e)) Thicket.sting(l,p,e,4); continue; }
@@ -479,7 +521,6 @@ public final class Mycelium extends BlockEntity {
                             l.sendParticles(ParticleTypes.CRIT,at.x,at.y,at.z,1,0,0,0,0);
                         }
                         Thicket.sting(l,p,e,12);
-                        effect(e,BLEEDING,160,0);
                     }
                     case HICCUP -> { if (hop(e,16)) { Slumber.hit(e); fx(l,k,now); } }
                     case DOZE -> { if (Slumber.lull(l,p,e)) fx(l,k,now); }

@@ -67,6 +67,6 @@ public final class Flourish {
 
     public static void burst(ServerLevel level,BlockPos p,Kind k) {
         level.sendParticles(motes.get(k).get(),p.getX()+.5,p.getY()+.65,p.getZ()+.5,9,.22,.16,.22,.055);
-        effects.get(k).play(level,p.getX()+.5,p.getY()+.5,p.getZ()+.5,SoundSource.BLOCKS,1,.93f+level.random.nextFloat()*.14f);
+        effects.get(k).play(level,p.getX()+.5,p.getY()+.5,p.getZ()+.5,SoundSource.BLOCKS,k==Kind.FUSE?4:1,.93f+level.random.nextFloat()*.14f);
     }
 }

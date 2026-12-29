@@ -2,6 +2,7 @@ package dev.pyding.delirium.item;
 
 import com.mojang.serialization.Codec;
 import dev.pyding.delirium.mushroom.Kind;
+import dev.pyding.delirium.mushroom.Spores;
 import java.util.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.*;
@@ -13,7 +14,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.level.Level;
@@ -52,6 +55,57 @@ public final class Hat extends ArmorItem {
         result.set(DataComponents.RARITY,Rarity.RARE);
         result.setDamageValue(0);
         return result;
+    }
+
+    // ---- the potion inside
+
+    public static ItemStack dose(ItemStack hat) { return hat.getOrDefault(DOSE.get(),ItemContainerContents.EMPTY).copyOne(); }
+    private static void keep(ItemStack hat,ItemStack dose) {
+        if (dose.isEmpty()) hat.remove(DOSE.get());
+        else hat.set(DOSE.get(),ItemContainerContents.fromItems(List.of(dose)));
+    }
+    private static boolean fits(ItemStack hat,ItemStack potion) {
+        return kind(hat)==Kind.PRICKLE && Spores.harmful(potion);
+    }
+    /** Right click with a potion puts it in, with an empty hand takes it out. A single bottle swaps with the one inside. */
+    @Override public boolean overrideOtherStackedOnMe(ItemStack hat,ItemStack held,Slot slot,ClickAction action,Player p,SlotAccess hand) {
+        if (action!=ClickAction.SECONDARY || !slot.allowModification(p)) return false;
+        var inside=dose(hat);
+        if (held.isEmpty()) {
+            if (inside.isEmpty()) return false;
+            keep(hat,ItemStack.EMPTY);
+            hand.set(inside);
+            p.playSound(SoundEvents.BUNDLE_REMOVE_ONE,.8f,.9f);
+            return true;
+        }
+        if (!fits(hat,held) || !inside.isEmpty() && held.getCount()>1) return false;
+        keep(hat,held.split(1));
+        if (!inside.isEmpty()) hand.set(inside);
+        p.playSound(SoundEvents.BUNDLE_INSERT,.8f,.9f);
+        return true;
+    }
+    @Override public boolean overrideStackedOnOther(ItemStack hat,Slot slot,ClickAction action,Player p) {
+        if (action!=ClickAction.SECONDARY || !fits(hat,slot.getItem()) || !dose(hat).isEmpty()) return false;
+        var bottle=slot.safeTake(1,1,p);
+        if (bottle.isEmpty()) return false;
+        keep(hat,bottle);
+        p.playSound(SoundEvents.BUNDLE_INSERT,.8f,.9f);
+        return true;
+    }
+    /** A hat about to fall apart hands the potion back. */
+    @Override public <T extends LivingEntity> int damageItem(ItemStack hat,int amount,T owner,java.util.function.Consumer<Item> broken) {
+        if (owner instanceof Player p && hat.getDamageValue()+amount>=hat.getMaxDamage()) {
+            var inside=dose(hat);
+            if (!inside.isEmpty()) {
+                keep(hat,ItemStack.EMPTY);
+                p.getInventory().placeItemBackInInventory(inside);
+            }
+        }
+        return amount;
+    }
+    @Override public void onDestroyed(net.minecraft.world.entity.item.ItemEntity hat) {
+        var inside=dose(hat.getItem());
+        if (!inside.isEmpty()) ItemUtils.onContainerDestroyed(hat,List.of(inside));
     }
 
     /** Any mushroom mends the hat on an anvil. Many mods leave theirs out of the common tag. */
@@ -124,14 +178,16 @@ public final class Hat extends ArmorItem {
     }
 
     public static Component heading(Kind kind,int part) {
-        return tr(part==1 && dev.pyding.delirium.mushroom.Cap.PEACEFUL.contains(kind)?"hat.planted":"hat.part"+part,kind.cap().getName());
+        return tr(part==1?"hat.for."+kind.id():"hat.part"+part);
     }
 
     private static final java.util.regex.Pattern PERCENT=java.util.regex.Pattern.compile("[+−]?\\d+%");
     /** One line per bonus with the percents in colour. */
     public static List<Component> perks(Kind kind,int part,int text,int number) {
         var result=new ArrayList<Component>();
-        for (var line:tr("hat."+kind.id()+"."+part).getString().split("\n")) {
+        var all=tr("hat."+kind.id()+"."+part).getString();
+        if (part==1 && dev.pyding.delirium.mushroom.Cap.PEACEFUL.contains(kind)) all+="\n"+tr("hat.planted").getString();
+        for (var line:all.split("\n")) {
             var row=Component.empty();
             var match=PERCENT.matcher(line);
             int from=0;
@@ -156,5 +212,8 @@ public final class Hat extends ArmorItem {
             lines.add(heading(kind,i).copy().withStyle(ChatFormatting.GOLD));
             for (var perk:perks(kind,i,0xaaaaaa,0x7ddf64)) lines.add(Component.literal(" ").append(perk));
         }
+        var inside=dose(stack);
+        if (!inside.isEmpty()) lines.add(tr("hat.dose",inside.getHoverName()).copy().withStyle(ChatFormatting.AQUA));
+        else if (kind==Kind.PRICKLE) lines.add(tr("hat.dose.empty").copy().withStyle(ChatFormatting.DARK_AQUA));
     }
 }

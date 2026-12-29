@@ -13,6 +13,17 @@
       "permutations": {
         "magicdelirium_bronze": "magicdelirium:palettes/bronze"
       }
-    }
+    },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_zombium" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_snot" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_fuse" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_chill" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_puff" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_prickle" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_hiccup" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_doze" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_mint" },
+    { "type": "minecraft:single", "resource": "magicdelirium:models/armor/hat_wick" }
   ]
 }

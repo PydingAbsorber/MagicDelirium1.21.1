@@ -85,7 +85,7 @@ public final class Splash {
                 var mob=mobs.get(i);
                 var target=mobs.get((i+1)%mobs.size());
                 var old=mob.getExistingDataOrNull(MagicDelirium.FIGHT);
-                mob.setData(MagicDelirium.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160),false,stats.strength(1)));
+                mob.setData(MagicDelirium.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160,1200),false,stats.strength(1)));
                 aim(mob,target);
             }
             return;
@@ -95,20 +95,34 @@ public final class Splash {
             && (owner!=null || !dev.pyding.delirium.item.Hat.friend(p))
             && level.clip(new ClipContext(center,p.getEyePosition(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS))
             hop(p,Math.round(stats.strength(12)));
-        for (var mob:mobs) switch (kind) {
+        for (var mob:mobs) strike(level,kind,center,owner,mob,stats);
+    }
+
+    /** What a thrown potion does to one creature. */
+    public static void strike(ServerLevel level,Kind kind,Vec3 center,Player owner,LivingEntity e,BrewStats stats) {
+        switch (kind) {
+            case ZOMBIUM -> {
+                if (!(e instanceof Mob mob)) return;
+                var target=level.getNearestEntity(Mob.class,net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(9),
+                    mob,mob.getX(),mob.getY(),mob.getZ(),mob.getBoundingBox().inflate(9));
+                if (target==null) return;
+                var old=mob.getExistingDataOrNull(MagicDelirium.FIGHT);
+                mob.setData(MagicDelirium.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160,1200),false,stats.strength(1)));
+                aim(mob,target);
+            }
             case SNOT -> {
-                glue(mob,stats.ticks(200));
-                mob.getPersistentData().putDouble(Elixir.GLUE,Math.pow(.18,stats.strength(1)));
+                glue(e,stats.ticks(200,1200));
+                e.getPersistentData().putDouble(Elixir.GLUE,stats.drag());
             }
             case FUSE -> {
-                mob.hurt(level.damageSources().indirectMagic(owner,owner),stats.strength(10));
-                mob.knockback(stats.strength(2),center.x-mob.getX(),center.z-mob.getZ());
+                e.hurt(level.damageSources().indirectMagic(owner,owner),stats.boom());
+                e.knockback(Math.min(4,stats.strength(2)),center.x-e.getX(),center.z-e.getZ());
             }
-            case HICCUP -> { hop(mob,Math.round(stats.strength(12))); mob.setTarget(null); effect(mob,MobEffects.LEVITATION,stats.ticks(60),0); }
+            case HICCUP -> { hop(e,Math.round(stats.strength(12))); if (e instanceof Mob mob) mob.setTarget(null); effect(e,MobEffects.LEVITATION,stats.ticks(60,200),0); }
             case WICK -> {
-                mob.igniteForSeconds(stats.ticks(200)/20f);
-                mob.hurt(level.damageSources().indirectMagic(owner,owner),stats.strength(4));
-                Ember.scorch(mob,stats.ticks(200),stats.power());
+                e.igniteForSeconds(stats.ticks(200,600)/20f);
+                e.hurt(level.damageSources().indirectMagic(owner,owner),stats.burn());
+                Ember.scorch(e,stats.ticks(200,600),stats.wither());
             }
             default -> {}
         }

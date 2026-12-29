@@ -1,6 +1,7 @@
 package dev.pyding.delirium.mushroom;
 
 import dev.pyding.delirium.effect.Slumber;
+import dev.pyding.delirium.effect.Venom;
 import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.worldgen.Habitat;
 import net.minecraft.core.*;
@@ -25,6 +26,8 @@ import static dev.pyding.delirium.MagicDelirium.*;
 
 public final class Thicket {
     private static final String MEAL=ID+".meal", SHAKEN=ID+".shaken";
+    /** How much venom one prick leaves. */
+    private static final int CHARGES=3;
     private static final EquipmentSlot[] ARMOR={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
 
     public static void harvest(BlockEvent.BreakEvent event) {
@@ -51,6 +54,9 @@ public final class Thicket {
         if (!e.hurt(l.damageSources().cactus(),damage)) return;
         if (l.getBlockEntity(p) instanceof Mycelium root) root.fx(l,Kind.PRICKLE,l.getGameTime());
         Mycelium.effect(e,NEEDLES,240,0);
+        Venom.add(e,CHARGES);
+        if (l.getBlockEntity(p) instanceof Mycelium root && !root.infusion.isEmpty() && l.random.nextInt(100)<(root.boosted()?25:10))
+            Spores.dose(l,p.getCenter(),null,root.infusion,e);
         int best=0;
         for (int i=0;i<ARMOR.length;i++) {
             if (before[i]==0) continue;
@@ -85,9 +91,11 @@ public final class Thicket {
 
     static boolean steal(ServerLevel l, BlockPos p, LivingEntity e, Mycelium root) {
         boolean pig=e instanceof AbstractPiglin || e instanceof ZombifiedPiglin;
-        if (!pig && !(e instanceof Player)) return false;
+        boolean strong=root.boosted();
+        // An enhanced one beats up everybody, with or without gold.
+        if (!pig && !strong && !(e instanceof Player)) return false;
         var stack=gold(e);
-        if (stack.isEmpty() && !pig) return false;
+        if (stack.isEmpty() && !pig && !strong) return false;
         if (pig) {
             var mob=(Mob)e;
             mob.getNavigation().moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,1.2);
@@ -100,9 +108,9 @@ public final class Thicket {
             }
         }
         Slumber.hit(e);
-        boolean strong=root.boosted();
-        if (!e.hurt(l.damageSources().magic(),strong?10:2) || e.isDeadOrDying() || stack.isEmpty()) return false;
-        root.fx(l,Kind.MINT,l.getGameTime());
+        if (!e.hurt(l.damageSources().magic(),strong?10:2)) return false;
+        if (strong || !stack.isEmpty()) root.fx(l,Kind.MINT,l.getGameTime());
+        if (e.isDeadOrDying() || stack.isEmpty()) return false;
         if (strong) { Stash.put(l,p,stack.split(1)); return false; }
         var item=new ItemEntity(l,e.getX(),e.getY()+.7,e.getZ(),stack.split(1));
         item.setPickUpDelay(12);
@@ -112,7 +120,7 @@ public final class Thicket {
         return false;
     }
 
-    /** An enhanced greedy mushroom empties the pockets of every mob once, without hurting it. */
+    /** An enhanced greedy mushroom empties the pockets of every mob once, before the first blow. */
     static void shake(ServerLevel l,BlockPos p,Mob mob,Mycelium root) {
         var data=mob.getPersistentData();
         if (data.getBoolean(SHAKEN) || dev.pyding.delirium.effect.Allies.is(mob) || mob.isBaby()

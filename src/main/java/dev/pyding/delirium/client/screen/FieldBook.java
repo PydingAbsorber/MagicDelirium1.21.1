@@ -2,6 +2,7 @@ package dev.pyding.delirium.client.screen;
 
 import com.mojang.math.Axis;
 import dev.pyding.delirium.client.Runner;
+import dev.pyding.delirium.brewing.BrewStats;
 import dev.pyding.delirium.brewing.Infusion;
 import dev.pyding.delirium.brewing.Kettle;
 import dev.pyding.delirium.item.Hat;
@@ -69,6 +70,8 @@ public final class FieldBook extends Screen {
         mc.setScreen(new FieldBook());
         mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN,1));
     }
+    /** A different mushroom greets the reader every time. */
+    private final Kind emblem=KINDS[net.minecraft.util.RandomSource.create().nextInt(KINDS.length)];
     private FieldBook() { super(tr("title")); }
 
     @Override protected void init() {
@@ -130,9 +133,10 @@ public final class FieldBook extends Screen {
         // Snap the closed cover to whole screen pixels before the page turns.
         float pixels=scale*(float)minecraft.getWindow().getGuiScale();
         float unit=Math.max(1,(int)(6*pixels))/pixels;
-        pose.translate(196,120-20*unit,0);
+        pose.translate(196,120-16*unit,0);
         pose.scale(factor*unit,unit,1);
-        g.blit(id("textures/gui/cover.png"),0,0,0,0,32,40,32,40);
+        g.blit(id("textures/gui/cover.png"),0,0,0,0,31,31,32,32);
+        g.blit(id("textures/block/"+emblem.id()+".png"),9,6,0,0,16,16,16,16);
         pose.popPose();
     }
 
@@ -191,13 +195,19 @@ public final class FieldBook extends Screen {
     private void mushroom(GuiGraphics g,Kind k) {
         title(g,k.cap().getName(),104);
         title(g,tr("behavior"),287);
-        g.blit(id("textures/gui/specimen.png"),62,43,84,84,0f,0f,64,64,64,64);
-        icon(g,k.cap(),77,48,54);
-        center(g,tr("where"),104,132,GREEN);
-        paragraph(g,tr("habitat."+k.id()),28,148,153);
-        int row=paragraph(g,tr("trait."+k.id()),212,46,151);
-        g.drawString(font,tr("breed"),212,row+7,GREEN,false);
-        paragraph(g,tr("breed."+k.id()),212,row+19,151);
+        Diorama.draw(g,k,104,99);
+        center(g,tr("where"),104,139,GREEN);
+        paragraph(g,tr("habitat."+k.id()),28,153,153);
+        // Shrink a long description instead of letting it run into the recipe link.
+        float fit=1;
+        while(fit>.7f && 46+(19+10*(font.split(tr("trait."+k.id()),(int)(151/fit)).size()+font.split(tr("breed."+k.id()),(int)(151/fit)).size()))*fit>182) fit-=.05f;
+        g.pose().pushPose();
+        g.pose().translate(212,46,0);
+        g.pose().scale(fit,fit,1);
+        int row=paragraph(g,tr("trait."+k.id()),0,0,(int)(151/fit));
+        g.drawString(font,tr("breed"),0,row+7,GREEN,false);
+        paragraph(g,tr("breed."+k.id()),0,row+19,(int)(151/fit));
+        g.pose().popPose();
         link(g,tr("brewLink",k.brew().getDescription()),287,187);
     }
     private void recipe(GuiGraphics g,Kind k,int dx) {
@@ -219,7 +229,7 @@ public final class FieldBook extends Screen {
         title(g,tr("ritual"),104);
         title(g,tr("method"),287);
         int y=paragraph(g,tr("ritual.what"),28,45,153);
-        y=paragraph(g,tr("ritual.cost",Infusion.POWER,Infusion.RADIUS,Infusion.DURATION),28,y+7,153);
+        y=paragraph(g,tr("ritual.cost",BrewStats.price(Infusion.POWER,Infusion.RADIUS,Infusion.DURATION)),28,y+7,153);
         paragraph(g,tr("ritual.how"),28,y+7,153);
         for(var recipe:Infusion.values()) {
             int top=45+recipe.ordinal()*50;
@@ -240,8 +250,8 @@ public final class FieldBook extends Screen {
         title(g,tr("ritual"),287);
         icon(g,HAT.get(),28,43,34);
         paragraph(g,tr("hat.peace"),69,48,111);
-        var left=java.util.List.of(tr("hat.recipe",Kettle.HAT_STATS),tr("ritual"),
-            tr("hat.charm",Kettle.CHARM_STATS,Hat.DURABILITY,Hat.INFUSED),tr("hat.repair"),tr("hat.mend"));
+        var left=java.util.List.of(tr("hat.recipe",BrewStats.price(Kettle.HAT_STATS)),tr("ritual"),
+            tr("hat.charm",BrewStats.price(Kettle.CHARM_STATS),Hat.DURABILITY,Hat.INFUSED),tr("hat.repair"),tr("hat.mend"));
         float small=1;
         while(small>.7f && 80+leftLines(left,small)*small>197) small-=.05f;
         g.pose().pushPose();
@@ -307,7 +317,7 @@ public final class FieldBook extends Screen {
         row=paragraph(g,tr("brewing"),28,row+4,153);
         icon(g,BELT.get(),28,row+6,16);
         g.drawString(font,BELT.get().getDescription(),48,row+10,GREEN,false);
-        paragraph(g,tr("beltRecipe"),28,row+25,153);
+        paragraph(g,tr("beltRecipe",BrewStats.price(30)),28,row+25,153);
         icon(g,POT.get(),219,51,30);
         center(g,Component.literal("→"),266,62,GOLD);
         icon(g,Items.GLASS_BOTTLE,283,54,23);
@@ -316,25 +326,32 @@ public final class FieldBook extends Screen {
         row=paragraph(g,tr("collect"),211,90,153);
         paragraph(g,tr("fieldCheck"),211,row+10,153);
     }
+    /** How far beside its words a link still reacts. It must never reach the page turners. */
+    private static final int LINK=4;
+    private boolean linked(String key,int x,int y) {
+        int half=font.width(tr(key))/2;
+        return over(x-half-LINK,y-4,2*(half+LINK),17);
+    }
     private void link(GuiGraphics g,Component text,int x,int y) {
-        boolean active=over(x-80,y-4,160,17);
         int half=font.width(text)/2;
+        boolean active=over(x-half-LINK,y-4,2*(half+LINK),17);
         g.fill(x-half,y+10,x+half,y+11,active?0xff963a28:0xffb79357);
         center(g,text,x,y,active?RED:GREEN);
     }
+    private static final int LEFT=22, RIGHT=334, TURNER=198;
     private void navigation(GuiGraphics g) {
         if (page!=INDEX) {
-            for (int x:new int[]{22,334}) {
-                int u=x==22?0:36, v=over(x,199,36,25)?24:0;
-                g.blit(id("textures/gui/arrows.png"),x,199,u,v,36,24,72,48);
+            for (int x:new int[]{LEFT,RIGHT}) {
+                int u=x==LEFT?0:36, v=over(x,TURNER,36,24)?24:0;
+                g.blit(id("textures/gui/arrows.png"),x,TURNER,u,v,36,24,72,48);
             }
         }
-        link(g,tr(page==METHOD?"back":"method"),page==INDEX?104:111,209);
-        if (page==INDEX) center(g,tr("title"),287,209,INK);
-        else link(g,tr("index"),280,209);
+        link(g,tr(page==METHOD?"back":"method"),page==INDEX?104:111,208);
+        if (page==INDEX) center(g,tr("title"),287,208,INK);
+        else link(g,tr("index"),280,208);
         if (page>=0 && page<METHOD) {
-            center(g,Component.literal(Integer.toString(page*2+1)),171,209,GOLD);
-            center(g,Component.literal(Integer.toString(page*2+2)),220,209,GOLD);
+            center(g,Component.literal(Integer.toString(page*2+1)),171,208,GOLD);
+            center(g,Component.literal(Integer.toString(page*2+2)),220,208,GOLD);
         }
     }
     private void go(int next) {
@@ -357,17 +374,17 @@ public final class FieldBook extends Screen {
         if(view!=null) { if(button==1) onClose(); else view.pin(mx,my); return true; }
         if (button==1) go(page==METHOD?back:INDEX);
         else if (button!=0) return false;
-        else if (page!=INDEX && over(12,199,48,34)) turn(-1);
-        else if (page!=INDEX && over(332,199,48,34)) turn(1);
-        else if (over(page==INDEX?44:60,201,120,26)) go(page==METHOD?back:METHOD);
-        else if (over(210,201,120,26)) go(INDEX);
+        else if (page!=INDEX && over(LEFT,TURNER,36,24)) turn(-1);
+        else if (page!=INDEX && over(RIGHT,TURNER,36,24)) turn(1);
+        else if (linked(page==METHOD?"back":"method",page==INDEX?104:111,208)) go(page==METHOD?back:METHOD);
+        else if (page!=INDEX && linked("index",280,208)) go(INDEX);
         else if (page==INDEX && over(26,42,157,160)) go((my-42)/16);
         else if (page==INDEX && over(208,42,157,13)) go(FIELD);
         else if (page==INDEX && over(208,55,157,120)) go(RECIPES+(my-55)/24);
         else if (page==INDEX && over(208,175,157,12)) go(RITUAL);
         else if (page==INDEX && over(208,187,157,13)) go(HATS);
         else if (page==HATS && over(211,42,150,16)) hat=KINDS[(mx-211)/15];
-        else if (page>=0 && page<KINDS.length && over(69,47,70,70)) {
+        else if (page>=0 && page<KINDS.length && over(69,60,70,70)) {
             if (++specimenClicks==10) {
                 specimenClicks=0;
                 runner.start();

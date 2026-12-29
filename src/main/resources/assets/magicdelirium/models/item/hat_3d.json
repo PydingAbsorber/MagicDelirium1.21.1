@@ -2,8 +2,8 @@
  "gui_light": "side",
  "texture_size": [64, 64],
  "textures": {
-  "0": "magicdelirium:item/hat",
-  "particle": "magicdelirium:item/hat"
+  "0": "magicdelirium:models/armor/hat",
+  "particle": "magicdelirium:models/armor/hat"
  },
  "elements": [
   {

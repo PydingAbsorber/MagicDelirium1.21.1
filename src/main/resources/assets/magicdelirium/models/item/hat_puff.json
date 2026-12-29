@@ -2,7 +2,7 @@
  "loader": "neoforge:separate_transforms",
  "gui_light": "front",
  "textures": {
-  "particle": "magicdelirium:item/hat_puff"
+  "particle": "magicdelirium:models/armor/hat_puff"
  },
  "base": {
   "parent": "magicdelirium:item/hat_puff_3d"

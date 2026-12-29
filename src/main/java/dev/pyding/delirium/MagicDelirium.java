@@ -1,12 +1,12 @@
 package dev.pyding.delirium;
 
+import net.minecraft.world.item.component.ItemContainerContents;
 import dev.pyding.delirium.brewing.BrewStats;
 import dev.pyding.delirium.brewing.Elixir;
 import dev.pyding.delirium.brewing.Kettle;
 import dev.pyding.delirium.brewing.Splash;
 import dev.pyding.delirium.brewing.Stitching;
 import dev.pyding.delirium.effect.Allies;
-import dev.pyding.delirium.effect.Bleeding;
 import dev.pyding.delirium.effect.Dreams;
 import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.effect.HatPowers;
@@ -79,6 +79,9 @@ public final class MagicDelirium {
         () -> net.minecraft.core.component.DataComponentType.<BrewStats>builder().persistent(BrewStats.CODEC).build());
     public static final Supplier<net.minecraft.core.component.DataComponentType<Kind>> CHARM=COMPONENTS.register("hat_charm",
         () -> net.minecraft.core.component.DataComponentType.<Kind>builder().persistent(Hat.CODEC).build());
+    /** The potion inside a hat infused with the thorn mushroom. */
+    public static final Supplier<net.minecraft.core.component.DataComponentType<ItemContainerContents>> DOSE=COMPONENTS.register("hat_dose",
+        () -> net.minecraft.core.component.DataComponentType.<ItemContainerContents>builder().persistent(ItemContainerContents.CODEC).build());
     static final DeferredRegister<ArmorMaterial> MATERIALS=DeferredRegister.create(Registries.ARMOR_MATERIAL,ID);
     public static final Holder<ArmorMaterial> FELT=MATERIALS.register("felt",Hat::felt);
     public static final Supplier<Item> HAT=ITEMS.register("hat",Hat::new);
@@ -96,6 +99,8 @@ public final class MagicDelirium {
     public static final Supplier<AttachmentType<Splash.Fight>> FIGHT = ATTACHMENTS.register("fight",
         () -> AttachmentType.builder(() -> new Splash.Fight(null,null,0,false)).build());
     public static final Holder<MobEffect> SECOND_WIND = status("second_wind",0x59e2dd,true);
+    /** Pushes elytra forward like an endless rocket. */
+    public static final Holder<MobEffect> TAILWIND = status("tailwind",0xffb6e8,true);
     public static final Holder<MobEffect> STUCK = status("stuck", 0x7bbc35, false);
     public static final Holder<MobEffect> TWIST = status("twist", 0xd87994, false);
     public static final Holder<MobEffect> MIRROR = status("mirror", 0x9effff, true);
@@ -105,7 +110,7 @@ public final class MagicDelirium {
     public static final Holder<MobEffect> CORROSION=EFFECTS.register("corrosion",() -> new MobEffect(MobEffectCategory.HARMFUL,0x9ccf3f) {}
         .addAttributeModifier(Attributes.ARMOR,id("corrosion"),-.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
         .addAttributeModifier(Attributes.ARMOR_TOUGHNESS,id("corrosion"),-.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-    public static final Holder<MobEffect> BLEEDING=EFFECTS.register("bleeding",Bleeding::new);
+    public static final Holder<MobEffect> VENOM=EFFECTS.register("venom",dev.pyding.delirium.effect.Venom::new);
     public static final Holder<MobEffect> FROST=status("frost",0x9fe6ff,false);
     public static final Holder<MobEffect> OVERHEAT=EFFECTS.register("overheat",() -> new MobEffect(MobEffectCategory.BENEFICIAL,0xff6a1c) {}
         .addAttributeModifier(Attributes.ATTACK_SPEED,id("overheat"),.03,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
@@ -160,6 +165,7 @@ public final class MagicDelirium {
         MATERIALS.register(bus);
         HatPowers.register(NeoForge.EVENT_BUS);
         Dreams.register(NeoForge.EVENT_BUS);
+        dev.pyding.delirium.effect.Venom.register(NeoForge.EVENT_BUS);
         Allies.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(Meadow::spawn);
         bus.addListener(Paths::register);

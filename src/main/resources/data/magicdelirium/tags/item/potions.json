@@ -1,0 +1,7 @@
+{
+  "values": [
+    { "id": "reliquary:splash_potion", "required": false },
+    { "id": "reliquary:lingering_potion", "required": false },
+    { "id": "elixirum:splash_elixir", "required": false }
+  ]
+}

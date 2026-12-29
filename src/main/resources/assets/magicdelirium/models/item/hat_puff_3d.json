@@ -2,8 +2,8 @@
  "parent": "magicdelirium:item/hat_3d",
  "texture_size": [64, 64],
  "textures": {
-  "0": "magicdelirium:item/hat_puff",
-  "particle": "magicdelirium:item/hat_puff"
+  "0": "magicdelirium:models/armor/hat_puff",
+  "particle": "magicdelirium:models/armor/hat_puff"
  },
  "elements": [
   {

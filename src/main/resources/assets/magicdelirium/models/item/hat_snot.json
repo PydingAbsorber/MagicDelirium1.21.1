@@ -2,7 +2,7 @@
  "loader": "neoforge:separate_transforms",
  "gui_light": "front",
  "textures": {
-  "particle": "magicdelirium:item/hat_snot"
+  "particle": "magicdelirium:models/armor/hat_snot"
  },
  "base": {
   "parent": "magicdelirium:item/hat_snot_3d"
