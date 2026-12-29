@@ -66,5 +66,6 @@ public record Lift(boolean forward) implements CustomPacketPayload {
         data.putInt(JUMPS,left-1);
         if (left==1) p.removeEffect(MagicDelirium.SECOND_WIND);
         launch(p,data.contains(RANGE)?data.getDouble(RANGE):4,forward);
+        dev.pyding.delirium.effect.Flourish.echo(p,dev.pyding.delirium.mushroom.Kind.PUFF,.6f);
     }
 }

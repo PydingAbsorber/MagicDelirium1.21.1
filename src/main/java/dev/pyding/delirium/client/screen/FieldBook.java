@@ -3,6 +3,8 @@ package dev.pyding.delirium.client.screen;
 import com.mojang.math.Axis;
 import dev.pyding.delirium.client.Runner;
 import dev.pyding.delirium.brewing.Infusion;
+import dev.pyding.delirium.brewing.Kettle;
+import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.mushroom.Kind;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -43,7 +45,7 @@ public final class FieldBook extends Screen {
     }
 
     static final int INK=0x634329, RED=0x882f23, GREEN=0x32604a, GOLD=0xb7823b;
-    private static final int INDEX=-1, FIELD=10, RECIPES=13, RITUAL=18, METHOD=19, W=392, H=240;
+    private static final int INDEX=-1, FIELD=10, RECIPES=13, RITUAL=18, HATS=19, METHOD=20, W=392, H=240;
     private static final Kind[] KINDS=Kind.values();
     private final Runner runner=new Runner();
     private FieldView view;
@@ -57,6 +59,7 @@ public final class FieldBook extends Screen {
     @Override public void tick() { if(view!=null) view.tick(this); }
     Kind example;
     private int specimenClicks;
+    private Kind hat=Kind.ZOMBIUM;
     private int page=INDEX, back=INDEX, mx, my;
     private long opened=Util.getMillis(), turned;
     private float scale;
@@ -103,6 +106,7 @@ public final class FieldBook extends Screen {
                 else if (page==INDEX) index(g);
                 else if (page==METHOD) method(g);
                 else if (page==RITUAL) ritual(g);
+                else if (page==HATS) hats(g);
                 else if (page<10) mushroom(g,KINDS[page]);
                 else if (page<RECIPES) {
                     FieldView.guide(this,g,(page-FIELD)*2,28);
@@ -155,27 +159,29 @@ public final class FieldBook extends Screen {
         return y;
     }
     boolean over(int x,int y,int w,int h) { return mx>=x && mx<x+w && my>=y && my<y+h; }
-    void icon(GuiGraphics g,ItemLike item,int x,int y,int size) {
+    void icon(GuiGraphics g,ItemLike item,int x,int y,int size) { icon(g,new ItemStack(item),x,y,size); }
+    void icon(GuiGraphics g,ItemStack stack,int x,int y,int size) {
         var pose=g.pose();
         pose.pushPose();
         pose.translate(x,y,0);
         pose.scale(size/16f,size/16f,1);
-        g.renderItem(new ItemStack(item),0,0);
+        g.renderItem(stack,0,0);
         pose.popPose();
-        if (over(x,y,size,size)) hover=item.asItem().getDescription();
+        if (over(x,y,size,size)) hover=stack.getItem().getDescription();
     }
     private void index(GuiGraphics g) {
         title(g,tr("mushrooms"),104);
         title(g,tr("potions"),287);
         for(int i=0;i<10;i++) {
             entry(g,KINDS[i].cap(),KINDS[i].cap().getName(),26,42+i*16,2*i+1);
-            entry(g,KINDS[i].brew(),KINDS[i].brew().getDescription(),208,57+i*13,2*RECIPES+i+1);
+            entry(g,KINDS[i].brew(),KINDS[i].brew().getDescription(),208,55+i*12,2*RECIPES+i+1);
         }
-        entry(g,Items.END_CRYSTAL,tr("ritual"),208,187,2*RITUAL+1);
+        entry(g,Items.END_CRYSTAL,tr("ritual"),208,175,2*RITUAL+1);
+        entry(g,HAT.get(),HAT.get().getDescription(),208,187,2*HATS+1);
         entry(g,POT.get(),tr("field"),208,42,2*FIELD+1);
     }
     private void entry(GuiGraphics g,ItemLike item,Component name,int x,int y,int number) {
-        int size=x==208?13:14;
+        int size=x==208?12:14;
         boolean active=over(x,y,157,size);
         if(active) g.fill(x,y,x+157,y+size,0x38b87b21);
         icon(g,item,x+2,y,size);
@@ -228,6 +234,70 @@ public final class FieldBook extends Screen {
                 }
             }
         }
+    }
+    private void hats(GuiGraphics g) {
+        title(g,HAT.get().getDescription(),104);
+        title(g,tr("ritual"),287);
+        icon(g,HAT.get(),28,43,34);
+        paragraph(g,tr("hat.peace"),69,48,111);
+        var left=java.util.List.of(tr("hat.recipe",Kettle.HAT_STATS),tr("ritual"),
+            tr("hat.charm",Kettle.CHARM_STATS,Hat.DURABILITY,Hat.INFUSED),tr("hat.repair"),tr("hat.mend"));
+        float small=1;
+        while(small>.7f && 80+leftLines(left,small)*small>197) small-=.05f;
+        g.pose().pushPose();
+        g.pose().translate(28,80,0);
+        g.pose().scale(small,small,1);
+        int y=0;
+        for(int i=0;i<left.size();i++) {
+            if(i%2==1) { g.drawString(font,left.get(i),0,y+2,GREEN,false); y+=12; }
+            else y=paragraph(g,left.get(i),0,y,(int)(155/small));
+        }
+        g.pose().popPose();
+        for(var k:KINDS) {
+            int x=211+k.ordinal()*15;
+            if(k==hat || over(x,42,15,16)) g.fill(x,42,x+15,58,k==hat?0x70b87b21:0x38b87b21);
+            icon(g,Hat.infuse(new ItemStack(HAT.get()),k),x,43,14);
+            if(over(x,42,15,16)) hover=k.cap().getName();
+        }
+        center(g,hat.cap().getName(),287,62,RED);
+        // Shrink a long description instead of letting it run into the page turner.
+        float fit=1;
+        while(fit>.7f && (74+hatLines(fit)*fit>196 || font.width(Hat.heading(hat,1))*fit>155)) fit-=.05f;
+        g.pose().pushPose();
+        g.pose().translate(211,74,0);
+        g.pose().scale(fit,fit,1);
+        y=0;
+        for(int i=0;i<3;i++) {
+            g.drawString(font,Hat.heading(hat,i),0,y,GREEN,false);
+            y+=10;
+            for(var perk:Hat.perks(hat,i,INK&0xffffff,0x2f7d32)) y=perk(g,perk,y,(int)(155/fit));
+            y+=2;
+        }
+        g.pose().popPose();
+    }
+    private int leftLines(java.util.List<? extends Component> left,float fit) {
+        int y=0;
+        for(int i=0;i<left.size();i++) y+=i%2==1?12:10*font.split(left.get(i),(int)(155/fit)).size();
+        return y;
+    }
+    private int hatLines(float fit) {
+        int y=0;
+        for(int i=0;i<3;i++) {
+            y+=12;
+            for(var perk:Hat.perks(hat,i,0,0)) y+=10*font.split(perk,(int)(155/fit)-2*INDENT).size();
+        }
+        return y;
+    }
+    private static final int INDENT=5;
+    /** A wrapped line goes deeper, so it is clear where the next bonus starts. */
+    private int perk(GuiGraphics g,Component perk,int y,int width) {
+        int x=INDENT;
+        for(var line:font.split(perk,width-2*INDENT)) {
+            g.drawString(font,line,x,y,INK,false);
+            x=2*INDENT;
+            y+=10;
+        }
+        return y;
     }
     private void method(GuiGraphics g) {
         title(g,tr("method"),104);
@@ -292,9 +362,11 @@ public final class FieldBook extends Screen {
         else if (over(page==INDEX?44:60,201,120,26)) go(page==METHOD?back:METHOD);
         else if (over(210,201,120,26)) go(INDEX);
         else if (page==INDEX && over(26,42,157,160)) go((my-42)/16);
-        else if (page==INDEX && over(208,42,157,15)) go(FIELD);
-        else if (page==INDEX && over(208,57,157,130)) go(RECIPES+(my-57)/26);
-        else if (page==INDEX && over(208,187,157,13)) go(RITUAL);
+        else if (page==INDEX && over(208,42,157,13)) go(FIELD);
+        else if (page==INDEX && over(208,55,157,120)) go(RECIPES+(my-55)/24);
+        else if (page==INDEX && over(208,175,157,12)) go(RITUAL);
+        else if (page==INDEX && over(208,187,157,13)) go(HATS);
+        else if (page==HATS && over(211,42,150,16)) hat=KINDS[(mx-211)/15];
         else if (page>=0 && page<KINDS.length && over(69,47,70,70)) {
             if (++specimenClicks==10) {
                 specimenClicks=0;

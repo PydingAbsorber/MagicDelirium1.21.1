@@ -1,0 +1,18 @@
+{
+ "loader": "neoforge:separate_transforms",
+ "gui_light": "front",
+ "textures": {
+  "particle": "magicdelirium:item/hat_wick"
+ },
+ "base": {
+  "parent": "magicdelirium:item/hat_wick_3d"
+ },
+ "perspectives": {
+  "gui": {
+   "parent": "minecraft:item/generated",
+   "textures": {
+    "layer0": "magicdelirium:item/hat_wick_icon"
+   }
+  }
+ }
+}

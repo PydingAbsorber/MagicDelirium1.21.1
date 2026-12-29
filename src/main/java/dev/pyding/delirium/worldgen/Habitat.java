@@ -44,6 +44,12 @@ public final class Habitat {
             }
     }
 
+    public static java.util.List<Mycelium> around(ServerLevel l,BlockPos p,int radius) {
+        var found=new java.util.ArrayList<Mycelium>();
+        nearby(l,p,radius,found::add);
+        return found;
+    }
+
     private static boolean burning(BlockState s) {
         return s.is(BlockTags.FIRE) || CampfireBlock.isLitCampfire(s) || AbstractCandleBlock.isLit(s);
     }

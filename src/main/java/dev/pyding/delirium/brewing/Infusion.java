@@ -23,8 +23,8 @@ public enum Infusion {
     }
 
     public Item ingredient(int slot) { return ingredients[slot]; }
-    static boolean enough(BrewStats stats) {
-        return stats.power()>=POWER && stats.radius()>=RADIUS && stats.duration()>=DURATION;
+    static boolean enough(BrewStats stats,boolean cheap) {
+        return stats.power()>=Kettle.price(POWER,cheap) && stats.radius()>=Kettle.price(RADIUS,cheap) && stats.duration()>=Kettle.price(DURATION,cheap);
     }
 
     public ItemStack apply(ItemStack mushroom) {

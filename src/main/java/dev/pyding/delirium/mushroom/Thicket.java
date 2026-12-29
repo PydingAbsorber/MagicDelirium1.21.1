@@ -1,6 +1,7 @@
 package dev.pyding.delirium.mushroom;
 
 import dev.pyding.delirium.effect.Slumber;
+import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.worldgen.Habitat;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
@@ -15,18 +16,20 @@ import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.*;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
 public final class Thicket {
-    private static final String MEAL=ID+".meal";
+    private static final String MEAL=ID+".meal", SHAKEN=ID+".shaken";
     private static final EquipmentSlot[] ARMOR={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
 
     public static void harvest(BlockEvent.BreakEvent event) {
         if (!(event.getLevel() instanceof ServerLevel l) || !event.getState().is(Kind.PRICKLE.cap())
-            || event.getPlayer().isCreative() || !(l.getBlockEntity(event.getPos()) instanceof Mycelium root)) return;
+            || event.getPlayer().isCreative() || Hat.friend(event.getPlayer()) || !(l.getBlockEntity(event.getPos()) instanceof Mycelium root)) return;
         if (++root.hits<3) {
             root.setChanged();
             event.setCanceled(true);
@@ -97,14 +100,33 @@ public final class Thicket {
             }
         }
         Slumber.hit(e);
-        if (!e.hurt(l.damageSources().magic(),2) || e.isDeadOrDying() || stack.isEmpty()) return false;
+        boolean strong=root.boosted();
+        if (!e.hurt(l.damageSources().magic(),strong?10:2) || e.isDeadOrDying() || stack.isEmpty()) return false;
         root.fx(l,Kind.MINT,l.getGameTime());
+        if (strong) { Stash.put(l,p,stack.split(1)); return false; }
         var item=new ItemEntity(l,e.getX(),e.getY()+.7,e.getZ(),stack.split(1));
         item.setPickUpDelay(12);
         item.setTarget(item.getUUID());
         item.getPersistentData().putLong(MEAL,p.asLong());
         l.addFreshEntity(item);
         return false;
+    }
+
+    /** An enhanced greedy mushroom empties the pockets of every mob once, without hurting it. */
+    static void shake(ServerLevel l,BlockPos p,Mob mob,Mycelium root) {
+        var data=mob.getPersistentData();
+        if (data.getBoolean(SHAKEN) || dev.pyding.delirium.effect.Allies.is(mob) || mob.isBaby()
+            || mob.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)
+            || !l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBLOOT)) return;
+        data.putBoolean(SHAKEN,true);
+        var table=l.getServer().reloadableRegistries().getLootTable(mob.getLootTable());
+        var params=new LootParams.Builder(l).withParameter(LootContextParams.THIS_ENTITY,mob)
+            .withParameter(LootContextParams.ORIGIN,mob.position())
+            .withParameter(LootContextParams.DAMAGE_SOURCE,l.damageSources().magic()).create(LootContextParamSets.ENTITY);
+        table.getRandomItems(params,stack -> Stash.put(l,p,stack));
+        mob.animateHurt(0);
+        root.fx(l,Kind.MINT,l.getGameTime());
+        l.sendParticles(ParticleTypes.HAPPY_VILLAGER,mob.getX(),mob.getY(.6),mob.getZ(),8,.3,.3,.3,.01);
     }
 
     public static void eat(ServerLevel l,ItemEntity drop) {

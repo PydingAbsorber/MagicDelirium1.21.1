@@ -2,6 +2,7 @@ package dev.pyding.delirium.brewing;
 
 import dev.pyding.delirium.MagicDelirium;
 import dev.pyding.delirium.effect.Adhesion;
+import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.effect.Slumber;
 import dev.pyding.delirium.mushroom.Kind;
 import dev.pyding.delirium.mushroom.Thicket;
@@ -57,6 +58,12 @@ public final class Elixir extends Item {
         return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getString(ADDITIVE);
     }
 
+    private static final String DENSE="magicdelirium.concentrated";
+    static boolean concentrated(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getBoolean(DENSE);
+    }
+    static void concentrate(ItemStack stack) { CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> tag.putBoolean(DENSE,true)); }
+
     @Override public void appendHoverText(ItemStack stack, TooltipContext context,
                                           java.util.List<net.minecraft.network.chat.Component> tooltip, TooltipFlag flag) {
         String choice=finish(stack);
@@ -64,7 +71,10 @@ public final class Elixir extends Item {
             boolean wider=SHARE.equals(choice) && (Splash.color(kind)!=0 || kind==Kind.CHILL);
             tooltip.add(tr(wider ? "wider" : choice).copy().withStyle(net.minecraft.ChatFormatting.GOLD));
         }
+        if (concentrated(stack)) tooltip.add(tr("concentrate").copy().withStyle(net.minecraft.ChatFormatting.GOLD));
         tooltip.add(tr("tooltip."+kind.id()).copy().withStyle(net.minecraft.ChatFormatting.AQUA));
+        if (kind==Kind.MINT && net.neoforged.fml.ModList.get().isLoaded("thaumaturge"))
+            tooltip.add(tr("tooltip.goggles").copy().withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
     }
 
     @Override public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity e) {
@@ -86,6 +96,7 @@ public final class Elixir extends Item {
         boolean share=SHARE.equals(choice);
         if (kind==Kind.CHILL) cool(level,p,stats.range(share?26:20),stats);
         else apply(p,stats);
+        Flourish.potion(level,kind,p.position().add(0,1,0));
         if (WARD.equals(choice)) effect(p,MobEffects.ABSORPTION,stats.ticks(1200),1);
         if (share && kind!=Kind.CHILL) {
             double radius=stats.range(6);
@@ -218,7 +229,8 @@ public final class Elixir extends Item {
         if (source.is(DamageTypes.THORNS) || source.is(REFLECTION)) return;
         if (event.getEntity() instanceof Player p && !p.level().isClientSide && p.hasEffect(MIRROR)
             && event.getOriginalDamage()>0 && source.getEntity() instanceof LivingEntity attacker
-            && attacker!=p && attacker.isAlive())
-            attacker.hurt(p.damageSources().source(REFLECTION,p),event.getOriginalDamage()*(p.getPersistentData().contains(REFLECT)?p.getPersistentData().getFloat(REFLECT):.5f));
+            && attacker!=p && attacker.isAlive()
+            && attacker.hurt(p.damageSources().source(REFLECTION,p),event.getOriginalDamage()*(p.getPersistentData().contains(REFLECT)?p.getPersistentData().getFloat(REFLECT):.5f)))
+            Flourish.echo(attacker,Kind.PRICKLE,.8f);
     }
 }

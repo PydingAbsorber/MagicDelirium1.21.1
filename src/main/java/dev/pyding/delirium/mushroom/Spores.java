@@ -5,6 +5,7 @@ import dev.pyding.delirium.brewing.Elixir;
 import dev.pyding.delirium.brewing.Splash;
 import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.effect.Slumber;
+import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.worldgen.Habitat;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
@@ -22,24 +23,50 @@ import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import static dev.pyding.delirium.MagicDelirium.*;
 
 public final class Spores {
-    private static final String ICE=ID+".snow";
+    private static final String ICE=ID+".snow", HARD=ID+".hardSnow", CHILLS=ID+".chills", THAWED=ID+".thawedAt";
 
-    static void pop(ServerLevel l,SmallFireball ball,HitResult hit) {
+    /** Enhanced snowballs hurt only those who came to fight. Livestock and guests get the harmless kind. */
+    static boolean hostile(LivingEntity e) {
+        return e instanceof net.minecraft.world.entity.monster.Enemy
+            || e instanceof Mob mob && mob.getTarget() instanceof net.minecraft.world.entity.player.Player;
+    }
+    /** Every third hard snowball freezes for 3 seconds, then the victim gets 3 seconds of rest. */
+    private static void harden(ServerLevel l,LivingEntity e) {
+        var data=e.getPersistentData();
+        long now=l.getGameTime();
+        if (data.getLong(THAWED)>now) return;
+        int chills=data.getInt(CHILLS)+1;
+        data.putInt(CHILLS,chills%3);
+        if (chills<3) return;
+        data.putLong(THAWED,now+120);
+        dev.pyding.delirium.effect.HatPowers.freeze(e,60);
+        l.sendParticles(ParticleTypes.SNOWFLAKE,e.getX(),e.getY(.5),e.getZ(),20,.3,.5,.3,.03);
+    }
+
+    static void pop(ServerLevel l,Ember ball,HitResult hit) {
         var pos=hit.getLocation();
         var at=BlockPos.containing(pos);
+        int reach=ball.fierce?4:2;
         l.sendParticles(ParticleTypes.EXPLOSION,pos.x,pos.y,pos.z,1,0,0,0,0);
         l.sendParticles(Flourish.motes.get(Kind.WICK).get(),pos.x,pos.y,pos.z,24,.28,.25,.28,.12);
         l.playSound(null,at,Flourish.POP.get(),net.minecraft.sounds.SoundSource.BLOCKS,1,1);
-        for (var e:l.getEntitiesOfClass(LivingEntity.class,new AABB(pos,pos).inflate(2),e ->
-            e.isAlive() && !e.fireImmune() && !e.isSpectator() && e.getBoundingBox().distanceToSqr(pos)<=4
+        for (var e:l.getEntitiesOfClass(LivingEntity.class,new AABB(pos,pos).inflate(reach),e ->
+            e.isAlive() && !Hat.friend(e) && !e.isSpectator() && e.getBoundingBox().distanceToSqr(pos)<=reach*reach
             && !(e instanceof net.minecraft.world.entity.player.Player pl && pl.isCreative()))) {
             if (l.clip(new net.minecraft.world.level.ClipContext(ball.position(),e.getBoundingBox().getCenter(),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,e))
                     .getType()!=HitResult.Type.MISS) continue;
             Slumber.hit(e);
-            Ember.scorch(e,120,1);
+            float damage=ball.fierce?10:8;
+            if (!ball.burned.add(e.getUUID())) {
+                damage*=.5f;
+                e.invulnerableTime=0;
+            }
+            Ember.scorch(e,120,ball.fierce?16:1);
             e.igniteForSeconds(6);
-            if (e.hurt(l.damageSources().fireball(ball,null),8) && e instanceof net.minecraft.world.entity.animal.SnowGolem
+            // Flames cannot hurt a warden or a zombified piglin, but the blast can.
+            var source=e.fireImmune()?l.damageSources().explosion(ball,null):l.damageSources().fireball(ball,null);
+            if (e.hurt(source,damage) && e instanceof net.minecraft.world.entity.animal.SnowGolem
                 && e.isDeadOrDying() && l.random.nextInt(5)==0) Habitat.grow(l,e.blockPosition(),Kind.WICK);
         }
         if (hit instanceof BlockHitResult block && l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOFIRETICK)) {
@@ -50,9 +77,10 @@ public final class Spores {
         ball.discard();
     }
 
-    static void fireSnow(ServerLevel l,BlockPos p,LivingEntity target) {
+    static void fireSnow(ServerLevel l,BlockPos p,LivingEntity target,boolean hard) {
         var ball=new Snowball(l,p.getX()+.5,p.getY()+.6,p.getZ()+.5);
         ball.getPersistentData().putBoolean(ICE,true);
+        ball.getPersistentData().putBoolean(HARD,hard);
         var aim=target.getBoundingBox().getCenter().subtract(ball.position());
         ball.shoot(aim.x,aim.y+.007*aim.lengthSqr(),aim.z,1.55f,0);
         l.addFreshEntity(ball);
@@ -79,8 +107,11 @@ public final class Spores {
             if (hit instanceof EntityHitResult entity && entity.getEntity() instanceof LivingEntity e) {
                 Slumber.hit(e);
                 e.clearFire();
-                if (e.hurt(l.damageSources().thrown(shot,null),e instanceof Blaze?1:0) && e.isDeadOrDying())
+                boolean hard=shot.getPersistentData().getBoolean(HARD);
+                float damage=(hard?3:0)+(e instanceof Blaze?1:0);
+                if (e.hurt(l.damageSources().thrown(shot,null),damage) && e.isDeadOrDying())
                     Habitat.grow(l,e.blockPosition(),Kind.CHILL);
+                if (hard && e.isAlive()) harden(l,e);
                 ev.setCanceled(true);
                 l.broadcastEntityEvent(shot,(byte)3);
                 shot.discard();

@@ -1,5 +1,6 @@
 package dev.pyding.delirium.client;
 
+import dev.pyding.delirium.mushroom.Kind;
 import dev.pyding.delirium.network.Whisper;
 import java.lang.Math;
 import java.util.*;
@@ -25,6 +26,7 @@ public final class Dialogue {
         double x,y;
         long last;
         long replyAt;
+        Murmur voice;
 
         Line(String key,long until) { this.key=key; this.until=until; }
 
@@ -41,6 +43,7 @@ public final class Dialogue {
     private static final Map<BlockPos,Line> lines=new LinkedHashMap<>();
     private static final Matrix4f view=new Matrix4f();
     private static ClientLevel world;
+    private static final net.minecraft.resources.ResourceLocation BUBBLE=id("bubble"), TAIL=id("bubble_tail"), PLATE=id("bubble_name");
 
     public static void offer(Whisper message) {
         var level=Minecraft.getInstance().level;
@@ -49,8 +52,22 @@ public final class Dialogue {
         world=level;
         var current=lines.get(message.pos());
         if (current!=null && current.command() && current.until>level.getGameTime()) return;
+        var sounds=Minecraft.getInstance().getSoundManager();
+        // A mushroom has one mouth: a new line cuts the old one short.
+        if (current!=null && current.voice!=null) sounds.stop(current.voice);
         if (lines.size()>=12) lines.remove(lines.keySet().iterator().next());
-        lines.put(message.pos(),new Line(message.key(),level.getGameTime()+80));
+        var line=new Line(message.key(),level.getGameTime()+80);
+        lines.put(message.pos(),line);
+        var kind=speaker(message.key());
+        if (kind==null) return;
+        line.voice=new Murmur(message.pos(),kind,tr(message.key()).getString(),message.key().hashCode());
+        sounds.play(line.voice);
+    }
+
+    private static Kind speaker(String key) {
+        var part=key.split("\\.");
+        for (var kind:Kind.values()) if (part.length>1 && kind.id().equals(part[1])) return kind;
+        return null;
     }
 
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -91,53 +108,42 @@ public final class Dialogue {
             line.move((1+v.x/v.w)*g.guiWidth()/2,(1-v.y/v.w)*g.guiHeight()/2,time);
             int cx=(int)Math.round(line.x),cy=(int)Math.round(line.y);
             var text=mc.font.split(tr(line.key),Math.min(146,g.guiWidth()-28));
+            var kind=speaker(line.key);
             int width=text.stream().mapToInt(mc.font::width).max().orElse(1)+20;
-            int h=12+10*text.size();
+            if (kind!=null) width=Math.max(width,mc.font.width(kind.cap().getName())+23);
+            int h=HEAD+FOOT-1+10*text.size();
             int x=Math.clamp(cx-width/2,3,g.guiWidth()-width-3);
-            int y=cy-h-9;
-            if (line.command()) y=Math.max(4,y);
-            for (int[] r:occupied) if (x<r[2] && x+width>r[0] && y<r[3] && y+h>r[1]) y=r[1]-h-10;
-            if (y<4) return;
+            int y=cy-h-POINT;
+            if (line.command()) y=Math.max(CREST+1,y);
+            for (int[] r:occupied) if (x<r[2] && x+width>r[0] && y-CREST<r[3] && y+h+POINT>r[1]) y=r[1]-h-POINT;
+            if (y<=CREST) return;
             if (line.replyAt==0 && line.command()) {
                 line.replyAt=now+40;
                 line.until=now+80;
             }
-            occupied.add(new int[]{x,y,x+width,y+h});
+            occupied.add(new int[]{x,y-CREST,x+width,y+h+POINT});
             g.pose().pushPose();
             g.pose().translate(x==cx-width/2?line.x-cx:0,line.y-cy,0);
-            bubble(g,x,y,width,h,Math.clamp(cx,x+9,x+width-9));
-            int row=y+7;
+            bubble(g,x,y,width,h,Math.clamp(cx,x+14,x+width-15),kind);
+            int row=y+HEAD;
             for (var part:text) {
-                g.drawString(mc.font,part,x+(width-mc.font.width(part))/2,row,0xff402537,false);
+                g.drawString(mc.font,part,x+(width-mc.font.width(part)+1)/2,row,0xff4a2230,false);
                 row+=10;
             }
             g.pose().popPose();
         });
     }
 
-    private static void round(GuiGraphics g,int x,int y,int r,int b,int color) {
-        g.fill(x+4,y,r-4,b,color);
-        g.fill(x+2,y+1,r-2,b-1,color);
-        g.fill(x+1,y+2,r-1,b-2,color);
-        g.fill(x,y+4,r,b-4,color);
-    }
+    /** Top edge to the text and text to the bottom edge. The name plate stands above the frame. */
+    private static final int HEAD=11, FOOT=8, CREST=8, POINT=7;
 
-    private static void bubble(GuiGraphics g,int x,int y,int w,int h,int tip) {
-        int r=x+w,b=y+h, ink=0xff392139, cream=0xfffff2ce;
-        round(g,x,y+2,r,b+2,0x60301929);
-        round(g,x,y,r,b,ink);
-        round(g,x+1,y+1,r-1,b-1,0xffbf7950);
-        round(g,x+2,y+2,r-2,b-3,cream);
-        g.fill(x+6,y+2,r-6,y+3,0xfffffdf0);
-        for (int i=0;i<7;i++) {
-            g.fill(tip-7+i,b-1+i,tip+8-i,b+i,ink);
-            if (i<6) g.fill(tip-5+i,b-3+i,tip+6-i,b-2+i,cream);
-        }
-        g.fill(tip-3,b,tip+4,b+1,cream);
-        g.fill(tip-2,b+1,tip+3,b+2,cream);
-        g.fill(tip-1,b+2,tip+2,b+3,cream);
-        g.fill(tip,b+3,tip+1,b+4,cream);
-        g.fill(r-6,b-6,r-3,b-5,0xffd58b46);
-        g.fill(r-5,b-7,r-4,b-4,0xffd58b46);
+    private static void bubble(GuiGraphics g,int x,int y,int w,int h,int tip,Kind kind) {
+        g.blitSprite(BUBBLE,x,y,w,h);
+        g.blitSprite(TAIL,tip-6,y+h-4,13,11);
+        if (kind==null) return;
+        var font=Minecraft.getInstance().font;
+        var name=kind.cap().getName();
+        g.blitSprite(PLATE,x+6,y-7,font.width(name)+11,13);
+        g.drawString(font,name,x+12,y-4,0xffffe7b0,false);
     }
 }

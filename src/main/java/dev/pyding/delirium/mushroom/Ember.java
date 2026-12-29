@@ -13,6 +13,14 @@ import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
 
 public final class Ember extends SmallFireball {
     private static final double FALL=.064;
+    /** Sideways correction per tick. Walkers get caught, sprinters who turn away still escape. */
+    private static final double STEER=.012;
+    private LivingEntity target;
+    private int flight;
+    /** An enhanced shot: wider, stronger and stops all healing. */
+    boolean fierce;
+    /** Everyone this volley has already burned. They take half from its other shots. */
+    java.util.Set<java.util.UUID> burned=new java.util.HashSet<>();
 
     public Ember(EntityType<? extends Ember> type, Level level) {
         super(type,level);
@@ -27,6 +35,7 @@ public final class Ember extends SmallFireball {
         super.tick();
         if (isRemoved()) return;
         setDeltaMovement(getDeltaMovement().add(0,-FALL,0));
+        if (!level().isClientSide) steer();
         if (level().isClientSide) {
             var v=getDeltaMovement();
             for (int i=0;i<3;i++) {
@@ -36,11 +45,23 @@ public final class Ember extends SmallFireball {
         }
     }
 
+    private void steer() {
+        int left=flight-tickCount;
+        if (left<=0 || target==null || !target.isAlive() || target.level()!=level()) return;
+        var v=getDeltaMovement();
+        double x=(target.getX()-getX())/left-v.x, z=(target.getZ()-getZ())/left-v.z;
+        double size=Math.hypot(x,z);
+        if (size<1e-4) return;
+        double part=Math.min(1,STEER/size);
+        setDeltaMovement(v.add(x*part,0,z*part));
+        hasImpulse=true;
+    }
+
     @Override protected void onHit(HitResult hit) {
         if (level() instanceof ServerLevel l) Spores.pop(l,this,hit);
     }
 
-    static boolean launch(ServerLevel l,BlockPos p,LivingEntity target) {
+    public static boolean launch(ServerLevel l,BlockPos p,LivingEntity target,boolean fierce,java.util.Set<java.util.UUID> burned) {
         Vec3 origin=p.getCenter().add(0,.12,0);
         var ball=new Ember(MagicDelirium.EMBER.get(),l);
         ball.setPos(origin);
@@ -60,6 +81,10 @@ public final class Ember extends SmallFireball {
             }
             if (clear) {
                 ball.setDeltaMovement(speed);
+                ball.target=target;
+                ball.flight=ticks;
+                ball.fierce=fierce;
+                if (burned!=null) ball.burned=burned;
                 return l.addFreshEntity(ball);
             }
         }

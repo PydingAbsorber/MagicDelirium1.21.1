@@ -347,6 +347,12 @@
     },
     "step=115": {
       "model": "magicdelirium:block/kettle_water"
+    },
+    "step=116": {
+      "model": "magicdelirium:block/kettle_water"
+    },
+    "step=117": {
+      "model": "magicdelirium:block/kettle_water"
     }
   }
 }

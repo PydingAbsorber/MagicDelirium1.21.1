@@ -1,5 +1,6 @@
 package dev.pyding.delirium.brewing;
 
+import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.mushroom.Cap;
 import dev.pyding.delirium.mushroom.Kind;
 import java.util.*;
@@ -11,14 +12,23 @@ import static dev.pyding.delirium.mushroom.Kind.*;
 
 // A fresh snapshot at bottling and while inspecting. Never tick idle cauldrons.
 public final class MushroomField {
-    public static final int R=5, SIZE=2*R+1;
+    public static final int R=5;
+    /** A windy hat makes the kettle see one more ring. */
+    public final int radius,size;
+    MushroomField(int radius) { this.radius=radius; size=2*radius+1; }
+    MushroomField() { this(R); }
+    public static int radius(Level level,BlockPos center) { return Hat.brewer(level,center)==PUFF?R+1:R; }
     public enum Weather { CLEAR, RAIN, STORM, SNOW }
     private static final Weather[] SKIES=Weather.values();
     static final int P=0,RANGE=1,TIME=2;
     private static final int[][] AXES={{1,0},{0,1},{1,1},{1,-1}};
     public final Map<Integer,Cell> cells=new LinkedHashMap<>();
-    public static int key(int x,int z) { return (z+R)*SIZE+x+R; }
-    static boolean inside(int x,int z) { return Math.abs(x)<=R && Math.abs(z)<=R; }
+    /** Infusion of the closest mushroom hat. */
+    public Kind hat;
+    /** What a greedy hat has poured from one number into another. */
+    private int[] decanted=new int[3];
+    public int key(int x,int z) { return (z+radius)*size+x+radius; }
+    boolean inside(int x,int z) { return Math.abs(x)<=radius && Math.abs(z)<=radius; }
     Cell at(int x,int z) { return inside(x,z)?cells.get(key(x,z)):null; }
 
     public record Change(Cell from,Cell to,int stat,int amount) {}
@@ -50,18 +60,32 @@ public final class MushroomField {
         cells.put(key(x,z),new Cell(kind,weather,x,z));
     }
     public static MushroomField scan(Level level,BlockPos center) {
-        var field=new MushroomField();
-        for(int z=-R;z<=R;z++) for(int x=-R;x<=R;x++) {
+        var hat=Hat.brewer(level,center);
+        var field=scan(level,center,hat,null);
+        // The hopping hat always brews in whichever weather suits this field best.
+        if (hat==HICCUP) for (var sky:SKIES) {
+            var other=scan(level,center,hat,sky);
+            if (other.total()>field.total()) field=other;
+        }
+        if (hat==MINT && level.getBlockEntity(center) instanceof Stitching pot) field.decanted=pot.decanted.clone();
+        return field;
+    }
+    private static MushroomField scan(Level level,BlockPos center,Kind hat,Weather forced) {
+        var field=new MushroomField(hat==PUFF?R+1:R);
+        field.hat=hat;
+        int r=field.radius;
+        for(int z=-r;z<=r;z++) for(int x=-r;x<=r;x++) {
             var pos=center.offset(x,0,z);
             var state=level.getBlockState(pos);
             if (state.getBlock() instanceof Cap cap) {
                 int sky=state.getValue(Cap.SKY);
-                field.plant(cap.kind,sky==0?weather(level,pos):SKIES[sky],x,z);
+                field.plant(cap.kind,sky!=0?SKIES[sky]:forced!=null?forced:weather(level,pos),x,z);
             }
         }
         field.resolve();
         return field;
     }
+    private int total() { var s=stats(); return s.power()+s.radius()+s.duration(); }
     private static Weather weather(Level level,BlockPos pos) {
         if (!level.isRaining() || level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
                 pos.getX(),pos.getZ())>pos.getY()+1) return CLEAR;
@@ -72,9 +96,26 @@ public final class MushroomField {
         };
     }
     public BrewStats stats() {
-        int p=1,r=1,t=1;
-        for(var c:cells.values()) { p+=c.value[P]; r+=c.value[RANGE]; t+=c.value[TIME]; }
-        return new BrewStats(p,r,t);
+        int[] sum={1,1,1};
+        for(var c:cells.values()) for(int i=0;i<3;i++) sum[i]+=c.value[i];
+        if(hat==MINT) {
+            // Never pour more than a number really has.
+            int have=0,want=0;
+            int[] taken=new int[3];
+            for(int i=0;i<3;i++) if(decanted[i]<0) have+=taken[i]=Math.min(-decanted[i],Math.max(0,sum[i]-1));
+            for(int i=0;i<3;i++) sum[i]-=taken[i];
+            for(int i=0;i<3;i++) if(decanted[i]>0) {
+                want=Math.min(have,decanted[i]);
+                sum[i]+=want;
+                have-=want;
+            }
+            for(int i=0;i<3 && have>0;i++) if(decanted[i]<0) {
+                want=Math.min(have,taken[i]);
+                sum[i]+=want;
+                have-=want;
+            }
+        }
+        return new BrewStats(sum[0],sum[1],sum[2]);
     }
 
     private void neighbors(Cell c) {

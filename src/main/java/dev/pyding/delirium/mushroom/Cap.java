@@ -2,6 +2,7 @@ package dev.pyding.delirium.mushroom;
 
 import dev.pyding.delirium.MagicDelirium;
 import dev.pyding.delirium.brewing.Infusion;
+import dev.pyding.delirium.item.Hat;
 import net.minecraft.core.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -76,7 +77,27 @@ public final class Cap extends Block implements EntityBlock, SimpleWaterloggedBl
         return
             (world, p, state, be) -> ((Mycelium)be).pulse((ServerLevel)world, state, kind);
     }
+    /** These serve a base rather than a battle, so they keep the power of the hat they were planted in. */
+    public static final java.util.Set<Kind> PEACEFUL=java.util.EnumSet.of(Kind.DOZE,Kind.CHILL,Kind.PUFF,Kind.HICCUP);
+    @Override public void setPlacedBy(Level level,BlockPos p,BlockState s,net.minecraft.world.entity.LivingEntity placer,ItemStack stack) {
+        super.setPlacedBy(level,p,s,placer,stack);
+        if (!level.isClientSide && level.getBlockEntity(p) instanceof Mycelium fresh) fresh.settle(kind);
+        if (!(level instanceof ServerLevel l) || !(placer instanceof net.minecraft.server.level.ServerPlayer player)
+            || !PEACEFUL.contains(kind) || Hat.worn(player)!=kind || !(l.getBlockEntity(p) instanceof Mycelium root)) return;
+        root.charge(player);
+        if (kind==Kind.HICCUP) Trails.of(l).add(l,p,player,root);
+        else player.displayClientMessage(MagicDelirium.tr("hat.charged",getName()),true);
+    }
+    @Override protected void onRemove(BlockState s,Level level,BlockPos p,BlockState next,boolean moving) {
+        if (kind==Kind.HICCUP && !next.is(this) && level instanceof ServerLevel l && l.getBlockEntity(p) instanceof Mycelium root && root.owner!=null)
+            Trails.of(l).remove(root.owner,GlobalPos.of(l.dimension(),p));
+        super.onRemove(s,level,p,next,moving);
+    }
     @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player player, BlockHitResult hit) {
+        if (kind==Kind.HICCUP && Hat.worn(player)==Kind.HICCUP) {
+            if (player instanceof net.minecraft.server.level.ServerPlayer viewer) Trails.of(viewer.serverLevel()).show(viewer,p);
+            return InteractionResult.sidedSuccess(l.isClientSide);
+        }
         if (!l.isClientSide) Mycelium.tell(player, p, kind, "touch");
         return InteractionResult.sidedSuccess(l.isClientSide);
     }

@@ -22,8 +22,9 @@ public final class FieldOutline {
         var l=Minecraft.getInstance().level;
         if(l==null || !l.getBlockState(pos).is(MagicDelirium.POT.get())) { ticks=0; return; }
         if(--ticks%5!=4) return;
-        double edge=MushroomField.R+.5;
-        for(int i=0;i<MushroomField.SIZE*2;i++) {
+        int radius=MushroomField.radius(l,pos);
+        double edge=radius+.5;
+        for(int i=0;i<(2*radius+1)*2;i++) {
             double t=i*.5-edge+(ticks%2)*.25;
             for(int sign:new int[]{-1,1}) {
                 l.addParticle(GREEN,pos.getX()+.5+sign*edge,pos.getY()+.14,pos.getZ()+.5+sign*t,0,0,0);

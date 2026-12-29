@@ -3,8 +3,10 @@
   "package": "dev.pyding.delirium.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "GogglesMixin",
     "MushroomIngredientMixin",
-    "SuspiciousStewMixin"
+    "SuspiciousStewMixin",
+    "WaterRunnerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

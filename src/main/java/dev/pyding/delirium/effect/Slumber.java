@@ -18,7 +18,12 @@ public final class Slumber {
     private static final String REST=ID+".rest", AI=ID+".pausedAI", SOURCE=ID+".sleeper";
     public static boolean lull(ServerLevel l,BlockPos p,LivingEntity e) {
         if (e.hasEffect(SLEEP) || e.getPersistentData().getLong(REST)>l.getGameTime()) return false;
-        Mycelium.effect(e,SLEEP,200,0);
+        return nap(e,200,p);
+    }
+    /** Puts a mob to sleep without a mushroom. */
+    public static void nap(LivingEntity e,int ticks) { if (!e.hasEffect(SLEEP)) nap(e,ticks,BlockPos.ZERO); }
+    private static boolean nap(LivingEntity e,int ticks,BlockPos p) {
+        Mycelium.effect(e,SLEEP,ticks,0);
         if (!e.hasEffect(SLEEP)) return false;
         e.getPersistentData().putLong(SOURCE,p.asLong());
         if (e instanceof Mob mob && !mob.isNoAi()) {
@@ -43,7 +48,8 @@ public final class Slumber {
 
     private static void release(ServerLevel l,LivingEntity e) {
         var tag=e.getPersistentData();
-        if (e instanceof Mob m && tag.getBoolean(AI)) m.setNoAi(false);
+        if (e instanceof Mob m && tag.getBoolean(AI) && !e.hasEffect(FROST)) m.setNoAi(false);
+        else if (e instanceof Mob && tag.getBoolean(AI)) HatPowers.keepFrozen(e);
         tag.remove(AI);
         tag.remove(SOURCE);
         tag.putLong(REST,l.getGameTime()+400);

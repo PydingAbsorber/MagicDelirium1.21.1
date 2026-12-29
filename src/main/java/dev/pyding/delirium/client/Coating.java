@@ -49,10 +49,12 @@ public final class Coating<T extends LivingEntity,M extends EntityModel<T>> exte
     }
 
     private static final ModelPart SPIKE=spike();
+    /** A straight needle of two boxes on the pixel grid, pointing along +Z. */
     private static ModelPart spike() {
         var mesh=new MeshDefinition();
-        mesh.getRoot().addOrReplaceChild("spike",CubeListBuilder.create().texOffs(0,0)
-            .addBox(-.5f,-.5f,-2,1,1,7),PartPose.ZERO);
+        mesh.getRoot().addOrReplaceChild("spike",CubeListBuilder.create()
+            .texOffs(0,0).addBox(-1,-1,-1,2,2,3)
+            .texOffs(0,5).addBox(0,-1,2,1,1,4),PartPose.ZERO);
         return LayerDefinition.create(mesh,16,16).bakeRoot();
     }
     Coating(LivingEntityRenderer<T,M> parent) { super(parent); }
@@ -77,12 +79,17 @@ public final class Coating<T extends LivingEntity,M extends EntityModel<T>> exte
         if ((mask&2)==0) return;
         var texture=buffers.getBuffer(RenderType.entityCutoutNoCull(id("textures/entity/spike.png")));
         float h=e.getBbHeight()/e.getScale(), w=e.getBbWidth()/e.getScale();
-        for (int i=0;i<9;i++) {
+        for (int i=0;i<16;i++) {
+            // Needles leave the four sides of the body squarely, in whole pixels, like parts of the model itself.
+            int side=i%4;
+            float up=(i*7%16+.5f)/16, across=((i*3+e.getId())%5-2)/4f;
             pose.pushPose();
-            pose.translate(0,1.5f-h*(.28f+.065f*i),0);
-            pose.mulPose(Axis.YP.rotationDegrees(e.getId()*23+i*137));
-            pose.translate(0,0,w*.30f);
-            pose.mulPose(Axis.XP.rotationDegrees(i%2==0?28:-18));
+            pose.translate(0,1.5f-Math.round(h*(.25f+.5f*up)*16)/16f,0);
+            pose.mulPose(Axis.YP.rotationDegrees(side*90));
+            pose.translate(Math.round(across*w*(side%2==0?.55f:.2f)*16)/16f,0,Math.round(w*(side%2==0?.2f:.42f)*16)/16f);
+            pose.mulPose(Axis.XP.rotationDegrees((i/4%3-1)*22.5f));
+            // Off the grid by a hair, or the faces flicker against the body.
+            pose.translate(.012f,.012f,.012f);
             SPIKE.render(pose,texture,light,OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }

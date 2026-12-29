@@ -131,11 +131,29 @@ public final class FieldView {
                 || mc.player.distanceToSqr(origin.getCenter())>81) { b.onClose(); return; }
         if(++ticks%4==0) field=scan(mc.level,origin);
     }
+    private int cell() { return 154/field.size+(field.size>11?1:0); }
+    private int source=-1;
+    /** With a greedy hat: first click the number to take from, then the one to add to. */
+    private boolean decant(int x,int y) {
+        if(field.hat!=Kind.MINT || y<43 || y>71) return false;
+        for(int i=0;i<3;i++) {
+            if(Math.abs(x-281-i*34)>16) continue;
+            if(source<0) source=i;
+            else {
+                if(source!=i) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.pyding.delirium.network.Decant(origin,source,i));
+                source=-1;
+            }
+            return true;
+        }
+        return false;
+    }
     private int slot(int x,int y) {
         if(x<27 || y<44 || x>=181 || y>=198) return -1;
-        return (x-27)/14+(y-44)/14*SIZE;
+        int cell=cell(),a=(x-27)/cell,b=(y-44)/cell;
+        return a>=field.size || b>=field.size?-1:a+b*field.size;
     }
     void pin(int x,int y) {
+        if(decant(x,y)) return;
         int key=slot(x,y);
         pinned=pinned==key?-1:key;
         first=0;
@@ -152,16 +170,18 @@ public final class FieldView {
                 related.add(change.from()); related.add(change.to());
             }
         }
-        for(int i=0;i<SIZE*SIZE;i++) {
-            int x=27+i%SIZE*14,y=44+i/SIZE*14;
+        int size=field.size,cell=cell();
+        if(field.hat!=Kind.MINT) source=-1;
+        for(int i=0;i<size*size;i++) {
+            int x=27+i%size*cell,y=44+i/size*cell;
             var c=field.cells.get(i);
             int color=c!=null && c==selected?0xffdf9864:c!=null && related.contains(c)?0xffefca71:
                 c!=null && selected!=null && (selected.near.containsKey(c) || c.near.containsKey(selected))?0xffb9d391:
                 (i%2==0?0x26855c37:0x14855c37);
-            g.fill(x,y,x+13,y+13,color);
-            if(i==key(0,0)) b.icon(g,POT.get(),x,y,13);
+            g.fill(x,y,x+cell-1,y+cell-1,color);
+            if(i==field.key(0,0)) b.icon(g,POT.get(),x,y,cell-1);
             if(c!=null) {
-                b.icon(g,c.kind.cap(),x,y,13);
+                b.icon(g,c.kind.cap(),x,y,cell-1);
                 if(c.asleep) g.drawString(Minecraft.getInstance().font,"z",x+8,y-2,0xff324d8c,false);
             }
         }
@@ -171,6 +191,7 @@ public final class FieldView {
         int[] values={s.power(),s.radius(),s.duration()};
         for(int i=0;i<3;i++) {
             int x=281+i*34;
+            if(field.hat==Kind.MINT) g.fill(x-16,43,x+16,71,i==source?0x90d59a42:b.over(x-16,43,32,28)?0x50d59a42:0x28b87b21);
             b.center(g,tr("field.legend"+i),x,46,COLORS[i]);
             b.center(g,Component.literal(""+values[i]),x,60,COLORS[i]);
         }
@@ -180,6 +201,10 @@ public final class FieldView {
             first=0;
             int y=b.paragraph(g,tr(field.cells.isEmpty()?"field.empty":"field.hover"),211,84,153);
             line(g,tr("field.legend"),211,y+9,153,GREEN);
+            if(field.hat!=null) {
+                line(g,tr("hat.field",field.hat.cap().getName()),211,180,154,RED);
+                line(g,field.hat==Kind.MINT?tr("hat.decant"):tr("hat.kettle."+field.hat.id()),211,191,154,GREEN);
+            }
             for(int w=0;w<4;w++) {
                 int x=211+w%2*77,row=y+27+w/2*15;
                 sky(b,g,x,row,w);

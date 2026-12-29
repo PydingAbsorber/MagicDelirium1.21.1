@@ -5,6 +5,7 @@ import dev.pyding.delirium.brewing.Splash;
 import dev.pyding.delirium.effect.Adhesion;
 import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.effect.Slumber;
+import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.network.Whisper;
 import dev.pyding.delirium.worldgen.Habitat;
 import java.util.*;
@@ -41,22 +42,83 @@ public final class Mycelium extends BlockEntity {
     int hits;
     boolean startSeed;
     private long sleepingUntil, drowsySince=-1, lastLull=-1000;
+    /** Whoever planted it in a matching hat. A peaceful mushroom stays enhanced for good. */
+    UUID owner;
+    /** What the owner sees in the list of paths. */
+    public String label="", biome="";
+    public int number;
+    private int shots;
+    private LivingEntity prey;
+    private Set<UUID> burned;
+    private long fuse;
+    private final Map<BlockPos,Integer> cooling=new HashMap<>();
+
+    private Kind kind() { return ((Cap)getBlockState().getBlock()).kind; }
+    /** Works on both sides: hats are visible to everyone and the owner is synced. */
+    public boolean boosted() {
+        return level!=null && getBlockState().getBlock() instanceof Cap cap
+            && (owner!=null || Hat.near(level,worldPosition.getCenter(),cap.kind)!=null);
+    }
+    public boolean friend(Entity e) { return Hat.friend(e) || owner!=null && owner.equals(e.getUUID()); }
+    public UUID owner() { return owner; }
+    void charge(Player planter) {
+        owner=planter.getUUID();
+        share();
+    }
+    public void share() {
+        setChanged();
+        if (level!=null) level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+    }
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag=new CompoundTag();
+        saveOwner(tag);
+        return tag;
+    }
+    @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+    private void saveOwner(CompoundTag tag) {
+        if (owner==null) return;
+        tag.putUUID("owner",owner);
+        tag.putString("label",label);
+        tag.putString("biome",biome);
+        tag.putInt("number",number);
+    }
+
+    /** The wearer of a matching hat whose mushrooms reach this place. */
+    public static Player master(ServerLevel l,Vec3 at,Kind kind,double radius) {
+        Player best=null;
+        double distance=radius*radius;
+        for (var p:l.players()) {
+            double d=p.distanceToSqr(at);
+            if (d>distance || !p.isAlive() || p.isSpectator() || Hat.worn(p)!=kind) continue;
+            best=p;
+            distance=d;
+        }
+        return best;
+    }
 
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag,registries);
         if (!infusion.isEmpty()) tag.put("brew",infusion.save(registries));
         tag.putInt("hits",hits);
         tag.putLong("until",sleepingUntil);
+        saveOwner(tag);
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries) {
         super.loadAdditional(tag,registries);
         infusion=ItemStack.parseOptional(registries,tag.getCompound("brew"));
         hits=tag.getInt("hits");
         sleepingUntil=tag.getLong("until");
+        owner=tag.hasUUID("owner")?tag.getUUID("owner"):null;
+        label=tag.getString("label");
+        biome=tag.getString("biome");
+        number=tag.getInt("number");
     }
     boolean asleep(ServerLevel level) {return sleepingUntil>level.getGameTime();}
+    public boolean isAsleep() { return level instanceof ServerLevel l && asleep(l); }
     private void lull(long now) {
-        if (now<sleepingUntil) return;
+        if (now<sleepingUntil || boosted()) return;
         if (drowsySince==-1 || now-lastLull>40) drowsySince=now;
         lastLull=now;
         if (now-drowsySince>=200) {
@@ -164,6 +226,108 @@ public final class Mycelium extends BlockEntity {
         }
     }
 
+    /** Keeps every furnace nearby lit. Modded machines get a cinder in the slot which takes only fuel. */
+    private static void fuel(ServerLevel l,BlockPos p) {
+        for (int x=(p.getX()-4)>>4;x<=(p.getX()+4)>>4;x++) for (int z=(p.getZ()-4)>>4;z<=(p.getZ()+4)>>4;z++) {
+            var chunk=l.getChunkSource().getChunkNow(x,z);
+            if (chunk==null) continue;
+            for (var be:List.copyOf(chunk.getBlockEntities().values())) {
+                var at=be.getBlockPos();
+                if (be.isRemoved() || at.distSqr(p)>16) continue;
+                if (be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace) {
+                    if (furnace.getItem(0).isEmpty() || furnace.litTime>60) continue;
+                    furnace.litDuration=furnace.litTime=120;
+                    var state=be.getBlockState();
+                    if (state.hasProperty(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT))
+                        l.setBlockAndUpdate(at,state.setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT,true));
+                    furnace.setChanged();
+                } else feed(l,at);
+            }
+        }
+    }
+    private static void feed(ServerLevel l,BlockPos at) {
+        var cinder=new ItemStack(CINDER.get());
+        var junk=new ItemStack(net.minecraft.world.item.Items.DIRT);
+        for (int side=-1;side<6;side++) {
+            var store=l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,at,side<0?null:Direction.values()[side]);
+            if (store==null || store.getSlots()>=9) continue;
+            for (int i=0;i<store.getSlots();i++) {
+                if (store.getStackInSlot(i).is(CINDER.get())) return;
+                if (!store.getStackInSlot(i).isEmpty() || !store.isItemValid(i,cinder) || store.isItemValid(i,junk)) continue;
+                if (store.insertItem(i,cinder.copy(),false).isEmpty()) return;
+            }
+        }
+    }
+
+    /** Ice thickens step by step, and a cauldron of lava sets into obsidian in five seconds. */
+    private void chill(ServerLevel l) {
+        for (var q:BlockPos.betweenClosed(worldPosition.offset(-4,-4,-4),worldPosition.offset(4,4,4))) {
+            if (q.distSqr(worldPosition)>16 || !l.isLoaded(q)) continue;
+            var state=l.getBlockState(q);
+            if (state.is(net.minecraft.world.level.block.Blocks.LAVA_CAULDRON)) {
+                var at=q.immutable();
+                int time=cooling.merge(at,1,Integer::sum);
+                l.sendParticles(ParticleTypes.SNOWFLAKE,at.getX()+.5,at.getY()+1,at.getZ()+.5,3,.2,.1,.2,.01);
+                if (time<5) continue;
+                cooling.remove(at);
+                l.setBlockAndUpdate(at,net.minecraft.world.level.block.Blocks.CAULDRON.defaultBlockState());
+                l.levelEvent(1501,at,0);
+                Stash.put(l,at,new ItemStack(net.minecraft.world.item.Items.OBSIDIAN));
+                continue;
+            }
+            if (l.random.nextInt(30)!=0) continue;
+            var next=state.is(net.minecraft.world.level.block.Blocks.FROSTED_ICE)?net.minecraft.world.level.block.Blocks.ICE
+                :state.is(net.minecraft.world.level.block.Blocks.ICE)?net.minecraft.world.level.block.Blocks.PACKED_ICE
+                :state.is(net.minecraft.world.level.block.Blocks.PACKED_ICE)?net.minecraft.world.level.block.Blocks.BLUE_ICE:null;
+            if (next!=null) l.setBlockAndUpdate(q.immutable(),next.defaultBlockState());
+        }
+        cooling.keySet().removeIf(at -> !l.getBlockState(at).is(net.minecraft.world.level.block.Blocks.LAVA_CAULDRON));
+    }
+
+    private void explode(ServerLevel l,BlockState s,long now,boolean strong,List<LivingEntity> crowd) {
+        var p=worldPosition;
+        var center=p.getCenter();
+        fuse=0;
+        speak(l,Kind.FUSE,"trigger");
+        l.setBlockAndUpdate(p,s.setValue(Cap.AGE,0));
+        l.sendParticles(ParticleTypes.EXPLOSION_EMITTER,center.x,center.y,center.z,strong?3:1,strong?2:0,strong?.6:0,strong?2:0,0);
+        fx(l,Kind.FUSE,now);
+        for (var e : crowd) {
+            // Flat health loss also skips absorption and hurt cooldown.
+            Slumber.hit(e);
+            e.setHealth(Math.max(0, e.getHealth() - (strong?48:16)));
+            e.hurtMarked = true;
+            if (e.getHealth() <= 0) {
+                e.die(l.damageSources().genericKill());
+                if (e instanceof Creeper && e.isDeadOrDying()) Habitat.grow(l,e.blockPosition(),Kind.FUSE);
+            }
+            else e.animateHurt(0);
+        }
+        Spores.burst(l,p,infusion,crowd);
+        if (strong) Habitat.nearby(l,p,6,m -> {
+            if (m!=this && m.fuse==0 && m.getBlockState().is(Kind.FUSE.cap()) && m.getBlockState().getValue(Cap.AGE)==2) m.fuse=now+4;
+        });
+    }
+
+    /** A mushroom set down again must not skip its cooldown: it takes root for at least one full pause between attacks. */
+    void settle(Kind kind) {
+        long now=level.getGameTime();
+        nextPower=now+(kind==Kind.HICCUP?100:40);
+        nextAggro=now+160;
+    }
+
+    private List<LivingEntity> crowd(ServerLevel l,double reach) {
+        var center=worldPosition.getCenter();
+        return l.getEntitiesOfClass(LivingEntity.class, new AABB(worldPosition).inflate(reach),
+            e -> (e instanceof Mob || e instanceof Player) && e.isAlive() && !e.isSpectator()
+                && !(e instanceof Player pl && pl.isCreative()) && !friend(e) && !dev.pyding.delirium.effect.Allies.is(e)
+                && e.distanceToSqr(center) <= reach * reach);
+    }
+    private static boolean clear(ServerLevel l,Vec3 from,LivingEntity e) {
+        return l.clip(new ClipContext(from,e.getBoundingBox().getCenter(),ClipContext.Block.COLLIDER,
+            ClipContext.Fluid.NONE,e)).getType()==HitResult.Type.MISS;
+    }
+
     void pulse(ServerLevel l, BlockState s, Kind k) {
         long now = l.getGameTime();
         BlockPos p = worldPosition;
@@ -182,7 +346,22 @@ public final class Mycelium extends BlockEntity {
         if ((now + p.hashCode()) % 40 == 0) talk(l,k,now);
         if (asleep(l)) return;
         if (startSeed) { startSeed=false; Habitat.grow(l,p,k); }
+        // One more chance per tick at the vanilla random tick rate: twice as fast.
+        if (k==Kind.FUSE && s.getValue(Cap.AGE)<2 && l.random.nextInt(1365)==0 && boosted()) {
+            l.setBlockAndUpdate(p,s.cycle(Cap.AGE));
+            return;
+        }
+        if (fuse!=0 && now>=fuse && s.getValue(Cap.AGE)==2) {
+            boolean strong=boosted();
+            explode(l,s,now,strong,crowd(l,strong?6:3));
+            return;
+        }
+        if (shots>0 && now%4==0) {
+            shots--;
+            if (prey==null || !prey.isAlive() || !Ember.launch(l,p,prey,true,burned)) shots=0;
+        }
         if (s.getValue(Cap.AGE) < 2 || now < nextPower) return;
+        boolean strong=boosted();
         nextPower=now+switch (k) {
             case FUSE -> 3;
             case SNOT,PRICKLE -> 5;
@@ -190,44 +369,30 @@ public final class Mycelium extends BlockEntity {
             case HICCUP -> 100;
             default -> 20;
         };
+        if (strong && k==Kind.PRICKLE) nextPower=now+30;
         switch(k) {
-            case CHILL -> Habitat.cool(l,p,8,true);
-            case WICK -> { if(l.random.nextInt(5)==0) stoke(l,p); }
-            case DOZE -> Habitat.nearby(l,p,10,m -> { if (m!=this) m.lull(now); });
+            case CHILL -> { Habitat.cool(l,p,8,true); if (strong) chill(l); }
+            case WICK -> { if (strong) fuel(l,p); else if(l.random.nextInt(5)==0) stoke(l,p); }
+            case DOZE -> { Habitat.nearby(l,p,10,m -> { if (m!=this) m.lull(now); }); if (strong) Meadow.tend(l,p); }
             case HICCUP -> Habitat.breath(l,p);
             default -> {}
         }
         Vec3 center = p.getCenter();
-        int radius=switch(k) {
-            case FUSE -> 3;
-            case ZOMBIUM -> 7;
-            case CHILL -> 8;
+        double radius=switch(k) {
+            case FUSE -> strong?6:3;
+            case ZOMBIUM -> strong?14:7;
+            case SNOT -> strong?10:5;
+            case PRICKLE -> strong?8:5;
+            case CHILL -> strong?10:8;
             case DOZE -> 10;
             default -> 5;
         };
-        var crowd = l.getEntitiesOfClass(LivingEntity.class, new AABB(p).inflate(radius),
-            e -> (e instanceof Mob || e instanceof Player) && e.isAlive() && !e.isSpectator()
-                && !(e instanceof Player pl && pl.isCreative()) && e.distanceToSqr(center) <= radius * radius);
+        var crowd=crowd(l,radius);
         if (crowd.isEmpty()) return;
         switch (k) {
             case FUSE -> {
                 if (crowd.stream().allMatch(Entity::isShiftKeyDown)) return;
-                speak(l,k,"trigger");
-                l.setBlockAndUpdate(p, s.setValue(Cap.AGE, 0));
-                l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x,center.y,center.z,1,0,0,0,0);
-                fx(l,k,now);
-                for (var e : crowd) {
-                    // Flat health loss also skips absorption and hurt cooldown.
-                    Slumber.hit(e);
-                    e.setHealth(Math.max(0, e.getHealth() - 16));
-                    e.hurtMarked = true;
-                    if (e.getHealth() <= 0) {
-                        e.die(l.damageSources().genericKill());
-                        if (e instanceof Creeper && e.isDeadOrDying()) Habitat.grow(l,e.blockPosition(),k);
-                    }
-                    else e.animateHurt(0);
-                }
-                Spores.burst(l,p,infusion,crowd);
+                explode(l,s,now,strong,crowd);
             }
             case ZOMBIUM -> {
                 if (now>=nextAggro || crowd.size()>1 && now>=nextFx) {
@@ -252,17 +417,16 @@ public final class Mycelium extends BlockEntity {
                     var target = victim != null ? victim : crowd.get((i+1) % crowd.size());
                     if (!target.isAlive()) continue;
                     var old=mob.getExistingDataOrNull(FIGHT);
-                    mob.setData(FIGHT,new Splash.Fight(target,old==null ? mob.getTarget() : old.previous(),end,true));
-                    mob.setTarget(target);
+                    mob.setData(FIGHT,new Splash.Fight(target,old==null ? mob.getTarget() : old.previous(),end,true,strong?2:1));
+                    Splash.aim(mob,target);
 
                 }
             }
             case SNOT -> {
                 for (var e : crowd) {
-                    if (e.hasEffect(STUCK) || !fast(e)) continue;
+                    if (e.hasEffect(STUCK) || !strong && !fast(e)) continue;
                     Vec3 path = e.getBoundingBox().getCenter().subtract(center);
-                    if (l.clip(new ClipContext(center,center.add(path),ClipContext.Block.COLLIDER,
-                            ClipContext.Fluid.NONE,e)).getType() != HitResult.Type.MISS) continue;
+                    if (!clear(l,center,e)) continue;
                     if (now >= nextWarning) {
                         speak(l,k,"trigger");
                         nextWarning = now + 240;
@@ -274,22 +438,30 @@ public final class Mycelium extends BlockEntity {
                     fx(l,k,now);
                     Slumber.hit(e);
                     glue(e,100);
+                    if (strong) {
+                        effect(e,CORROSION,160,0);
+                        for (var slot:EquipmentSlot.values()) {
+                            var gear=e.getItemBySlot(slot);
+                            if (gear.isDamageableItem()) gear.hurtAndBreak(40,e,slot);
+                        }
+                    }
                     nextPower = now + 25;
                     break;
                 }
             }
             case WICK -> {
-                crowd.removeIf(Entity::fireImmune);
                 crowd.sort(Comparator.comparingDouble(e->e.distanceToSqr(center)));
                 for (var target:crowd) {
-                    if (!Ember.launch(l,p,target)) continue;
+                    burned=new HashSet<>();
+                    if (!Ember.launch(l,p,target,strong,burned)) continue;
+                    if (strong) { prey=target; shots=3; }
                     fx(l,k,now);
                     break;
                 }
             }
             default -> {
                 for (var e : crowd) switch (k) {
-                    case CHILL -> { Spores.fireSnow(l,p,e); fx(l,k,now); }
+                    case CHILL -> { Spores.fireSnow(l,p,e,strong && Spores.hostile(e)); fx(l,k,now); }
                     case PUFF -> {
                         if (!e.onGround()) continue;
                         fx(l,k,now);
@@ -298,10 +470,23 @@ public final class Mycelium extends BlockEntity {
                         e.hurtMarked=true;
                         effect(e,MobEffects.SLOW_FALLING,75,0);
                     }
-                    case PRICKLE -> { if (fast(e)) Thicket.sting(l,p,e,4); }
+                    case PRICKLE -> {
+                        if (!strong) { if (fast(e)) Thicket.sting(l,p,e,4); continue; }
+                        if (!clear(l,center,e)) continue;
+                        var path=e.getBoundingBox().getCenter().subtract(center);
+                        for (int i=1;i<=8;i++) {
+                            var at=center.add(path.scale(i/8.0));
+                            l.sendParticles(ParticleTypes.CRIT,at.x,at.y,at.z,1,0,0,0,0);
+                        }
+                        Thicket.sting(l,p,e,12);
+                        effect(e,BLEEDING,160,0);
+                    }
                     case HICCUP -> { if (hop(e,16)) { Slumber.hit(e); fx(l,k,now); } }
                     case DOZE -> { if (Slumber.lull(l,p,e)) fx(l,k,now); }
-                    case MINT -> { if (Thicket.steal(l,p,e,this)) return; }
+                    case MINT -> {
+                        if (strong && e instanceof Mob mob) Thicket.shake(l,p,mob,this);
+                        if (Thicket.steal(l,p,e,this)) return;
+                    }
                     default -> {}
                 }
             }
@@ -309,6 +494,8 @@ public final class Mycelium extends BlockEntity {
     }
 
     static boolean fast(LivingEntity e) {
+        // The server learns how fast a player moves only from the client's own reports.
+        if (e instanceof Player p) return p.isSprinting() || p.getKnownMovement().horizontalDistance()>.24;
         return e.isSprinting() || Math.hypot(e.getX()-e.xOld,e.getZ()-e.zOld)>.19 || e.getDeltaMovement().horizontalDistance()>.19;
     }
     public static void glue(LivingEntity e, int ticks) {
@@ -322,10 +509,13 @@ public final class Mycelium extends BlockEntity {
     }
     public static boolean hop(LivingEntity e, int range) {
         var r = e.getRandom();
-        for (int i=0;i<8;i++) {
+        if (range<1) return false;
+        if (e instanceof Player) e.stopRiding();
+        for (int i=0;i<24;i++) {
             double x = e.getX()+r.nextIntBetweenInclusive(-range,range);
             double z = e.getZ()+r.nextIntBetweenInclusive(-range,range);
-            if (e.randomTeleport(x,e.getY()+1,z,true)) return true;
+            // Also look higher: the ground may rise.
+            if (e.randomTeleport(x,e.getY()+1+i%4*3,z,true)) return true;
         }
         return false;
     }
@@ -338,7 +528,7 @@ public final class Mycelium extends BlockEntity {
         if (fight==null || !fight.hypnosis() || fight.end()<=level.getGameTime()) return;
         long end=fight.end()+(victim.isDeadOrDying() ? 100 : 40);
         attacker.getPersistentData().putLong(INFECTED,end);
-        attacker.setData(FIGHT,new Splash.Fight(fight.target(),fight.previous(),end,true));
+        attacker.setData(FIGHT,new Splash.Fight(fight.target(),fight.previous(),end,true,fight.multiplier()));
     }
 
     public static void death(LivingDeathEvent event) {

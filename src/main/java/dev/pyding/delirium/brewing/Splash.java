@@ -13,6 +13,7 @@ import net.minecraft.world.*;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.*;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ThrownPotion;
@@ -85,10 +86,15 @@ public final class Splash {
                 var target=mobs.get((i+1)%mobs.size());
                 var old=mob.getExistingDataOrNull(MagicDelirium.FIGHT);
                 mob.setData(MagicDelirium.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160),false,stats.strength(1)));
-                mob.setTarget(target);
+                aim(mob,target);
             }
             return;
         }
+        if (kind==Kind.HICCUP) for (var p:Elixir.nearby(level,Player.class,center,radius,p -> !p.isSpectator()
+            // A mushroom which repeats the potion spares its friends.
+            && (owner!=null || !dev.pyding.delirium.item.Hat.friend(p))
+            && level.clip(new ClipContext(center,p.getEyePosition(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS))
+            hop(p,Math.round(stats.strength(12)));
         for (var mob:mobs) switch (kind) {
             case SNOT -> {
                 glue(mob,stats.ticks(200));
@@ -108,10 +114,21 @@ public final class Splash {
         }
     }
 
+    /** Piglins, wardens and other mobs with a brain ignore an ordinary target. */
+    public static void aim(Mob mob,LivingEntity target) {
+        if (mob.getTarget()!=target) mob.setTarget(target);
+        var brain=mob.getBrain();
+        if (brain.checkMemory(MemoryModuleType.ATTACK_TARGET,MemoryStatus.REGISTERED)
+            && brain.getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null)!=target) {
+            brain.setMemory(MemoryModuleType.ATTACK_TARGET,target);
+            brain.eraseMemory(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        }
+    }
+
     public static void power(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof Mob) || !(event.getSource().getEntity() instanceof Mob attacker)) return;
         var fight=attacker.getExistingDataOrNull(MagicDelirium.FIGHT);
-        if (fight!=null && !fight.hypnosis && fight.target==event.getEntity() && fight.end>attacker.level().getGameTime())
+        if (fight!=null && fight.target==event.getEntity() && fight.end>attacker.level().getGameTime())
             event.setAmount(event.getAmount()*fight.multiplier);
     }
 
@@ -129,13 +146,16 @@ public final class Splash {
                     net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(7),
                     mob,mob.getX(),mob.getY(),mob.getZ(),mob.getBoundingBox().inflate(7));
                 if (next!=null) {
-                    mob.setData(MagicDelirium.FIGHT,new Fight(next,previous,end,true));
-                    mob.setTarget(next);
+                    mob.setData(MagicDelirium.FIGHT,new Fight(next,previous,end,true,multiplier));
+                    aim(mob,next);
                 }
                 return;
             }
             if (remaining<=0 || lost) {
                 mob.removeData(MagicDelirium.FIGHT);
+                if (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET,MemoryStatus.REGISTERED)
+                    && mob.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null)==target)
+                    mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
                 if (mob.getTarget()==target) {
                     mob.setTarget(previous!=null && previous.isAlive() ? previous : null);
                     mob.getNavigation().stop();
@@ -143,11 +163,11 @@ public final class Splash {
                 if (mob.getLastHurtByMob() instanceof Mob) mob.setLastHurtByMob(null);
                 return;
             }
-            if (mob.getTarget()!=target) mob.setTarget(target);
+            aim(mob,target);
             if (hypnosis) {
                 if (mob.tickCount%20!=0) return;
                 mob.getNavigation().moveTo(target,1.2);
-                if (mob.distanceToSqr(target)<5 && mob.hasLineOfSight(target)) {
+                if ((mob.distanceToSqr(target)<5 || mob.isWithinMeleeAttackRange(target)) && mob.hasLineOfSight(target)) {
                     mob.swing(InteractionHand.MAIN_HAND);
                     target.hurt(mob.damageSources().mobAttack(mob),3);
                 }
@@ -155,11 +175,13 @@ public final class Splash {
             }
             if (remaining%10!=0) return;
             mob.getNavigation().moveTo(target,1.15);
-            // Passive animals lack a melee goal and an attack damage attribute.
-            if (remaining%20==0 && !mob.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)
-                && mob.distanceToSqr(target)<4 && mob.hasLineOfSight(target)) {
+            // Animals have no attack of their own, and mobs with a brain may refuse one. Strike for anyone who stands
+            // close and has not landed a blow lately.
+            if (remaining%20==0 && (mob.isWithinMeleeAttackRange(target) || mob.distanceToSqr(target)<4) && mob.hasLineOfSight(target)
+                && (target.getLastHurtByMob()!=mob || target.tickCount-target.getLastHurtByMobTimestamp()>=30)) {
+                double own=mob.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)?mob.getAttributeValue(Attributes.ATTACK_DAMAGE):0;
                 mob.swing(InteractionHand.MAIN_HAND);
-                target.hurt(mob.damageSources().mobAttack(mob),2);
+                target.hurt(mob.damageSources().mobAttack(mob),(float)Math.max(2,own));
             }
         }
     }

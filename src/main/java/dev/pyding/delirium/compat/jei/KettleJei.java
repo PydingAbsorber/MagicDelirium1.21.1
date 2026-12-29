@@ -2,6 +2,8 @@ package dev.pyding.delirium.compat.jei;
 
 import dev.pyding.delirium.client.screen.FieldView;
 import dev.pyding.delirium.brewing.Infusion;
+import dev.pyding.delirium.brewing.Kettle;
+import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.mushroom.Kind;
 import java.util.*;
 import mezz.jei.api.*;
@@ -28,6 +30,15 @@ public final class KettleJei implements IModPlugin {
     static final RecipeType<Batch> TYPE=RecipeType.create(ID,"kettle",Batch.class);
 
     @Override public ResourceLocation getPluginUid() { return id("jei"); }
+    @Override public void registerItemSubtypes(ISubtypeRegistration registration) {
+        registration.registerSubtypeInterpreter(HAT.get(),new mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter<ItemStack>() {
+            @Override public Object getSubtypeData(ItemStack stack,mezz.jei.api.ingredients.subtypes.UidContext context) { return Hat.kind(stack); }
+            @Override public String getLegacyStringSubtypeInfo(ItemStack stack,mezz.jei.api.ingredients.subtypes.UidContext context) {
+                var kind=Hat.kind(stack);
+                return kind==null?"":kind.id();
+            }
+        });
+    }
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(new Category(registration.getJeiHelpers().getGuiHelper()));
     }
@@ -40,6 +51,8 @@ public final class KettleJei implements IModPlugin {
         recipes.add(new Batch(BELT.get(),null,null));
         for(var ritual:Infusion.values()) for(var k:Kind.values())
             recipes.add(new Batch(k.cap().asItem(),k,ritual));
+        recipes.add(new Batch(HAT.get(),null,null));
+        for(var k:Kind.values()) recipes.add(new Batch(HAT.get(),k,null));
         registration.addRecipes(TYPE,recipes);
     }
 
@@ -53,6 +66,7 @@ public final class KettleJei implements IModPlugin {
         @Override public IDrawable getIcon() { return icon; }
         @Override public ResourceLocation getRegistryName(Batch batch) {
             if(batch.ritual!=null) return id("kettle/infusion/"+batch.ritual.weather.ordinal()+"/"+batch.potion.id());
+            if(batch.output==HAT.get()) return id("kettle/hat"+(batch.potion==null?"":"/"+batch.potion.id()));
             return id("kettle/"+(batch.potion==null?"belt":batch.potion.id()));
         }
 
@@ -64,6 +78,7 @@ public final class KettleJei implements IModPlugin {
                 b.addOutputSlot(138,30).setOutputSlotBackground().addItemStack(batch.ritual.apply(new ItemStack(batch.output)));
                 return;
             }
+            if(batch.output==HAT.get()) { hat(b,batch.potion); return; }
             b.addOutputSlot(138,30).setOutputSlotBackground().addItemStack(new ItemStack(batch.output));
             var k=batch.potion;
             if(k==null) {
@@ -87,6 +102,21 @@ public final class KettleJei implements IModPlugin {
                 b.addInputSlot(138,3).setStandardSlotBackground().addItemStack(new ItemStack(Items.GLASS_BOTTLE));
             }
         }
+        private void hat(IRecipeLayoutBuilder b,Kind charm) {
+            var plain=new ItemStack(HAT.get());
+            b.addOutputSlot(138,30).setOutputSlotBackground().addItemStack(charm==null?plain:Hat.infuse(plain,charm));
+            if(charm!=null) {
+                input(b,0,plain);
+                input(b,1,new ItemStack(charm.cap(),Kettle.CHARM_CAPS));
+                input(b,2,new ItemStack(charm.brew()));
+                return;
+            }
+            input(b,0,new ItemStack(Items.LEATHER_HELMET));
+            input(b,1,new ItemStack(Items.RED_MUSHROOM_BLOCK,Kettle.HAT_BLOCKS));
+            input(b,2,new ItemStack(Items.SLIME_BALL,Kettle.HAT_SLIME));
+            b.addInputSlot(69,30).setStandardSlotBackground().addItemStacks(
+                Arrays.stream(Kind.values()).map(k->new ItemStack(k.cap(),Kettle.HAT_CAPS)).toList());
+        }
         private void input(IRecipeLayoutBuilder b,int index,ItemStack stack) {
             b.addInputSlot(3+22*index,30).setStandardSlotBackground().addItemStack(stack);
         }
@@ -94,9 +124,11 @@ public final class KettleJei implements IModPlugin {
             var font=Minecraft.getInstance().font;
             g.drawString(font,tr("jei.hot"),24,7,0x493529,false);
             g.drawString(font,"→",113,34,0x61432c,false);
-            for(int i=0;i<5;i++) g.drawString(font,""+(i+1),8+i*22,49,0x5e4430,false);
+            boolean hat=batch.output==HAT.get();
+            for(int i=0;i<(!hat?5:batch.potion==null?4:3);i++) g.drawString(font,""+(i+1),8+i*22,49,0x5e4430,false);
             int y=62;
-            var note=batch.ritual==null?tr(batch.potion==null?"jei.belt":"jei.potion")
+            int least=batch.potion==null?Kettle.HAT_STATS:Kettle.CHARM_STATS;
+            var note=hat?tr(batch.potion==null?"jei.hat":"jei.charm",least,least,least):batch.ritual==null?tr(batch.potion==null?"jei.belt":"jei.potion")
                 :tr("ritual.jei",tr("field."+batch.ritual.weather.ordinal()+".sky"),Infusion.POWER,Infusion.RADIUS,Infusion.DURATION);
             for(var line:font.split(FieldView.marks(note),159)) {
                 g.drawString(font,line,2,y,0x38332b,false);

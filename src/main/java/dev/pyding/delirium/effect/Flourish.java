@@ -18,7 +18,15 @@ import static dev.pyding.delirium.MagicDelirium.*;
 public final class Flourish {
     private static final DeferredRegister<SoundEvent> SOUNDS=DeferredRegister.create(Registries.SOUND_EVENT,ID);
     private static final DeferredRegister<ParticleType<?>> PARTICLES=DeferredRegister.create(Registries.PARTICLE_TYPE,ID);
-    private static final Map<Kind,Supplier<SoundEvent>> effects=new EnumMap<>(Kind.class);
+    /** Every sound has two layers which play together. */
+    private record Chord(Supplier<SoundEvent> top,Supplier<SoundEvent> bottom) {
+        static Chord of(String name) { return new Chord(sound(name),sound(name+"_under")); }
+        void play(Level level,double x,double y,double z,SoundSource source,float volume,float pitch) {
+            level.playSound(null,x,y,z,top.get(),source,volume,pitch);
+            level.playSound(null,x,y,z,bottom.get(),source,volume,pitch);
+        }
+    }
+    private static final Map<Kind,Chord> effects=new EnumMap<>(Kind.class), potions=new EnumMap<>(Kind.class);
     public static final Map<Kind,Supplier<SimpleParticleType>> motes=new EnumMap<>(Kind.class);
     public static final Map<Kind,Supplier<SimpleParticleType>> splashes=new EnumMap<>(Kind.class);
     public static final Supplier<SoundEvent> OPEN=sound("journal_open"), POP=sound("wick_pop");
@@ -29,7 +37,8 @@ public final class Flourish {
 
     public static void register(IEventBus bus) {
         for (var k:Kind.values()) {
-            effects.put(k,sound(k.id()));
+            effects.put(k,Chord.of(k.id()));
+            potions.put(k,Chord.of("brew_"+k.id()));
             if (Splash.color(k)!=0) splashes.put(k,PARTICLES.register("splash_"+k.id(),()->new SimpleParticleType(false)));
             motes.put(k,PARTICLES.register(k.id(),()->new SimpleParticleType(false)));
         }
@@ -40,11 +49,24 @@ public final class Flourish {
     public static void impact(ServerLevel level,Kind kind,net.minecraft.world.phys.Vec3 at,double radius) {
         // One client-side animation per impact. A zero-count packet preserves radius in the X parameter.
         level.sendParticles(splashes.get(kind).get(),at.x,at.y+.08,at.z,0,radius,0,0,1);
-        level.playSound(null,at.x,at.y,at.z,effects.get(kind).get(),SoundSource.PLAYERS,.62f,.89f);
+        potion(level,kind,at);
+    }
+
+    public static void potion(Level level,Kind kind,net.minecraft.world.phys.Vec3 at) {
+        potions.get(kind).play(level,at.x,at.y,at.z,SoundSource.PLAYERS,1,.96f+level.random.nextFloat()*.08f);
+    }
+
+    /** The voice of a mushroom's power, when a potion repeats it on a creature. */
+    public static void echo(net.minecraft.world.entity.Entity e,Kind kind,float volume) {
+        effects.get(kind).play(e.level(),e.getX(),e.getY(.5),e.getZ(),SoundSource.PLAYERS,volume,.95f+e.level().random.nextFloat()*.1f);
+    }
+
+    public static void sprinkle(ServerLevel level,BlockPos p,Kind k) {
+        level.sendParticles(motes.get(k).get(),p.getX()+.5,p.getY()+.5,p.getZ()+.5,6,.22,.16,.22,.04);
     }
 
     public static void burst(ServerLevel level,BlockPos p,Kind k) {
         level.sendParticles(motes.get(k).get(),p.getX()+.5,p.getY()+.65,p.getZ()+.5,9,.22,.16,.22,.055);
-        level.playSound(null,p,effects.get(k).get(),SoundSource.BLOCKS,.65f,.93f+level.random.nextFloat()*.14f);
+        effects.get(k).play(level,p.getX()+.5,p.getY()+.5,p.getZ()+.5,SoundSource.BLOCKS,1,.93f+level.random.nextFloat()*.14f);
     }
 }

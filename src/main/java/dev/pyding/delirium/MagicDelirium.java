@@ -5,19 +5,28 @@ import dev.pyding.delirium.brewing.Elixir;
 import dev.pyding.delirium.brewing.Kettle;
 import dev.pyding.delirium.brewing.Splash;
 import dev.pyding.delirium.brewing.Stitching;
+import dev.pyding.delirium.effect.Allies;
+import dev.pyding.delirium.effect.Bleeding;
+import dev.pyding.delirium.effect.Dreams;
 import dev.pyding.delirium.effect.Flourish;
+import dev.pyding.delirium.effect.HatPowers;
 import dev.pyding.delirium.effect.Slumber;
 import dev.pyding.delirium.item.Belt;
 import dev.pyding.delirium.item.BeltMenu;
 import dev.pyding.delirium.item.Guide;
+import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.mushroom.Cap;
 import dev.pyding.delirium.mushroom.Ember;
 import dev.pyding.delirium.mushroom.Kind;
+import dev.pyding.delirium.mushroom.Meadow;
 import dev.pyding.delirium.mushroom.Mycelium;
 import dev.pyding.delirium.mushroom.Spores;
 import dev.pyding.delirium.mushroom.Thicket;
+import dev.pyding.delirium.network.Dash;
+import dev.pyding.delirium.network.Decant;
 import dev.pyding.delirium.network.Lift;
 import dev.pyding.delirium.network.Mark;
+import dev.pyding.delirium.network.Paths;
 import dev.pyding.delirium.network.Whisper;
 import dev.pyding.delirium.worldgen.FirstMushroom;
 import dev.pyding.delirium.worldgen.WildCaps;
@@ -30,6 +39,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -67,6 +77,11 @@ public final class MagicDelirium {
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE,ID);
     public static final Supplier<net.minecraft.core.component.DataComponentType<BrewStats>> STATS=COMPONENTS.register("stats",
         () -> net.minecraft.core.component.DataComponentType.<BrewStats>builder().persistent(BrewStats.CODEC).build());
+    public static final Supplier<net.minecraft.core.component.DataComponentType<Kind>> CHARM=COMPONENTS.register("hat_charm",
+        () -> net.minecraft.core.component.DataComponentType.<Kind>builder().persistent(Hat.CODEC).build());
+    static final DeferredRegister<ArmorMaterial> MATERIALS=DeferredRegister.create(Registries.ARMOR_MATERIAL,ID);
+    public static final Holder<ArmorMaterial> FELT=MATERIALS.register("felt",Hat::felt);
+    public static final Supplier<Item> HAT=ITEMS.register("hat",Hat::new);
     static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS=DeferredRegister.create(Registries.MENU,ID);
     public static final Supplier<net.minecraft.world.inventory.MenuType<BeltMenu>> BELT_MENU=MENUS.register("belt",
         () -> new net.minecraft.world.inventory.MenuType<>(BeltMenu::new,net.minecraft.world.flag.FeatureFlags.VANILLA_SET));
@@ -86,6 +101,23 @@ public final class MagicDelirium {
     public static final Holder<MobEffect> MIRROR = status("mirror", 0x9effff, true);
     public static final Holder<MobEffect> DREAM = status("dream", 0xd2adff, true);
     public static final Holder<MobEffect> RADAR = status("radar", 0xffcc54, true);
+    /** An enhanced slime mushroom eats half of the armour. */
+    public static final Holder<MobEffect> CORROSION=EFFECTS.register("corrosion",() -> new MobEffect(MobEffectCategory.HARMFUL,0x9ccf3f) {}
+        .addAttributeModifier(Attributes.ARMOR,id("corrosion"),-.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL)
+        .addAttributeModifier(Attributes.ARMOR_TOUGHNESS,id("corrosion"),-.5,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    public static final Holder<MobEffect> BLEEDING=EFFECTS.register("bleeding",Bleeding::new);
+    public static final Holder<MobEffect> FROST=status("frost",0x9fe6ff,false);
+    public static final Holder<MobEffect> OVERHEAT=EFFECTS.register("overheat",() -> new MobEffect(MobEffectCategory.BENEFICIAL,0xff6a1c) {}
+        .addAttributeModifier(Attributes.ATTACK_SPEED,id("overheat"),.03,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    public static final Holder<MobEffect> HARVEST=status("dream_harvest",0xe3c04a,true);
+    public static final Holder<MobEffect> GOLDEN=status("dream_gold",0xffd84a,true);
+    public static final Holder<MobEffect> LABOUR=EFFECTS.register("dream_work",() -> new MobEffect(MobEffectCategory.BENEFICIAL,0xc98a55) {}
+        .addAttributeModifier(Attributes.BLOCK_BREAK_SPEED,id("dream_work"),.3,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    public static final Holder<MobEffect> FEAST=status("dream_feast",0xd98b4b,true);
+    /** Fuel an enhanced fire mushroom leaves in modded machines. */
+    public static final Supplier<Item> CINDER=ITEMS.register("cinder",() -> new Item(new Item.Properties()) {
+        @Override public int getBurnTime(ItemStack stack,net.minecraft.world.item.crafting.RecipeType<?> type) { return 200; }
+    });
     static final ModConfigSpec.Builder CONFIG = new ModConfigSpec.Builder();
     public static final ModConfigSpec.BooleanValue CLEAN = CONFIG.translation("magicdelirium.configuration.cleanLanguage")
         .define("cleanLanguage", false);
@@ -119,10 +151,20 @@ public final class MagicDelirium {
                 CAPS.forEach(cap -> out.accept(cap.get()));
                 DRINKS.forEach(drink -> out.accept(drink.get()));
                 out.accept(BELT.get());
+                out.accept(HAT.get());
+                for (var k:Kind.values()) out.accept(Hat.infuse(new ItemStack(HAT.get()),k));
                 out.accept(BOOK.get());
                 out.accept(POT.get());
             }).build());
         COMPONENTS.register(bus);
+        MATERIALS.register(bus);
+        HatPowers.register(NeoForge.EVENT_BUS);
+        Dreams.register(NeoForge.EVENT_BUS);
+        Allies.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(Meadow::spawn);
+        bus.addListener(Paths::register);
+        bus.addListener(Dash::register);
+        bus.addListener(Decant::register);
         MENUS.register(bus);
         bus.addListener(Belt.Cycle::register);
         bus.addListener(Whisper::register);

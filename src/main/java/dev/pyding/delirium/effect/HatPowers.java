@@ -1,0 +1,446 @@
+package dev.pyding.delirium.effect;
+
+import dev.pyding.delirium.item.Hat;
+import dev.pyding.delirium.mushroom.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.*;
+import net.minecraft.sounds.*;
+import net.minecraft.tags.*;
+import net.minecraft.world.damagesource.*;
+import net.minecraft.world.effect.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.*;
+import net.minecraft.world.entity.ai.memory.*;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.*;
+import net.neoforged.bus.api.*;
+import net.neoforged.neoforge.common.*;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.*;
+
+import static dev.pyding.delirium.MagicDelirium.*;
+
+/** What an infused mushroom hat does for its owner. */
+public final class HatPowers {
+    private static final String HEATED=ID+".heatAt", FED=ID+".fireAt", RUN=ID+".run", SHELL=ID+".shellAt", BLAST=ID+".blastAt",
+        NAP=ID+".napAt", AIMED=ID+".aimed", KEPT=ID+".keptHat", ICED=ID+".icedAI";
+    private static final ResourceLocation WIND=id("hat_wind");
+    private static final ResourceKey<DamageType> THORN=ResourceKey.create(Registries.DAMAGE_TYPE,id("hat_needles"));
+    private static final int BLAST_RADIUS=4, MAX_HEAT=10;
+    private static boolean blasting;
+
+    public static void register(IEventBus bus) {
+        bus.addListener(HatPowers::attributes);
+        bus.addListener(HatPowers::tick);
+        bus.addListener(HatPowers::thaw);
+        bus.addListener(EventPriority.LOW,HatPowers::incoming);
+        bus.addListener(EventPriority.LOW,HatPowers::pay);
+        bus.addListener(HatPowers::damaged);
+        bus.addListener(HatPowers::target);
+        bus.addListener(HatPowers::seen);
+        bus.addListener(HatPowers::digest);
+        bus.addListener(HatPowers::eaten);
+        bus.addListener(EventPriority.LOWEST,HatPowers::mine);
+        bus.addListener(EventPriority.HIGHEST,HatPowers::keep);
+        bus.addListener(HatPowers::respawn);
+    }
+
+    private static List<Mob> enemies(ServerLevel l,Vec3 at,double radius) {
+        return l.getEntitiesOfClass(Mob.class,new AABB(at,at).inflate(radius),
+            m -> m instanceof Enemy && m.isAlive() && !Allies.is(m) && m.distanceToSqr(at)<=radius*radius);
+    }
+    private static boolean boss(LivingEntity e) { return e.getType().is(Tags.EntityTypes.BOSSES); }
+
+    private static void attributes(ItemAttributeModifierEvent event) {
+        switch (Hat.kind(event.getItemStack())) {
+            case SNOT -> {
+                var reach=new AttributeModifier(id("hat_reach"),2,AttributeModifier.Operation.ADD_VALUE);
+                event.addModifier(Attributes.BLOCK_INTERACTION_RANGE,reach,EquipmentSlotGroup.HEAD);
+                event.addModifier(Attributes.ENTITY_INTERACTION_RANGE,reach,EquipmentSlotGroup.HEAD);
+            }
+            case PUFF -> event.addModifier(Attributes.STEP_HEIGHT,new AttributeModifier(id("hat_step"),.4,
+                AttributeModifier.Operation.ADD_VALUE),EquipmentSlotGroup.HEAD);
+            case null, default -> {}
+        }
+    }
+
+    // ---- every tick
+
+    private static void tick(PlayerTickEvent.Post event) {
+        var p=event.getEntity();
+        if (!p.isAlive() || p.isSpectator()) return;
+        // Both sides: the client moves its own player.
+        Updraft.ride(p);
+        if (!(p.level() instanceof ServerLevel l)) return;
+        Hat.eat(p);
+        var kind=Hat.worn(p);
+        run(p,kind==Kind.PUFF);
+        if (kind!=Kind.WICK && p.hasEffect(OVERHEAT)) p.removeEffect(OVERHEAT);
+        switch (kind) {
+            case SNOT -> pull(l,p);
+            case WICK -> glow(l,p);
+            case ZOMBIUM -> {
+                if (p.tickCount%20!=0) return;
+                for (var mob:enemies(l,p.position(),24)) if (mob.getTarget()==p && calm(mob,p)) forget(mob);
+            }
+            case DOZE -> { if (p.tickCount%5==0) for (var mob:enemies(l,p.position(),24)) notice(l,mob,p); }
+            case null, default -> {}
+        }
+    }
+
+    private static void run(Player p,boolean wind) {
+        var data=p.getPersistentData();
+        int time=data.getInt(RUN);
+        if (!wind && time==0) return;
+        boolean running=wind && p.isSprinting() && !p.isPassenger() && !p.isFallFlying() && !p.isSwimming();
+        int next=running?Math.min(200,time+1):0;
+        data.putInt(RUN,next);
+        // The vanilla price of a sprint is 0.1 exhaustion per metre.
+        if (running) {
+            var food=p.getFoodData();
+            double step=Math.min(2,p.getKnownMovement().horizontalDistance());
+            food.setExhaustion((float)Math.max(0,food.getExhaustionLevel()-.1*step));
+        }
+        var speed=p.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed==null) return;
+        if (next==0) speed.removeModifier(WIND);
+        else if (next%10==0 && (next!=time || !speed.hasModifier(WIND))) speed.addOrUpdateTransientModifier(
+            new AttributeModifier(WIND,.6*next/200,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+
+    /** At full speed the wind carries a runner over water. The modifier is synced, so both sides agree. */
+    public static boolean skims(LivingEntity e) {
+        if (!(e instanceof Player p) || !p.isSprinting() || Hat.worn(p)!=Kind.PUFF) return false;
+        var wind=p.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(WIND);
+        return wind!=null && wind.amount()>.59;
+    }
+
+    private static void pull(ServerLevel l,Player p) {
+        var chest=p.position().add(0,.6,0);
+        for (var item:l.getEntitiesOfClass(ItemEntity.class,p.getBoundingBox().inflate(Hat.REACH),
+                i -> i.isAlive() && !i.hasPickUpDelay() && !i.getPersistentData().contains("PreventRemoteMovement"))) {
+            var way=chest.subtract(item.position());
+            double distance=way.length();
+            if (distance>Hat.REACH || distance<.3 || !room(p,item.getItem())) continue;
+            item.setDeltaMovement(way.scale(Math.min(.55,.15+.4/distance)/distance));
+            item.hasImpulse=true;
+        }
+    }
+    private static boolean room(Player p,ItemStack stack) {
+        var bag=p.getInventory();
+        return bag.getFreeSlot()>=0 || bag.getSlotWithRemainingSpace(stack)>=0;
+    }
+
+    private static void glow(ServerLevel l,Player p) {
+        int heat=heat(p);
+        if (heat>0 && p.tickCount%(24-2*heat)==0)
+            l.sendParticles(ParticleTypes.FLAME,p.getX(),p.getY()+1,p.getZ(),heat==MAX_HEAT?4:1,.3,.5,.3,.01);
+    }
+
+    // ---- being hurt
+
+    private static void incoming(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel l)) return;
+        var source=event.getSource();
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        switch (Hat.worn(p)) {
+            case WICK -> {
+                int heat=heat(p);
+                if (heat==0 || !source.is(DamageTypes.IN_FIRE) && !source.is(DamageTypes.ON_FIRE)
+                    && !source.is(DamageTypes.CAMPFIRE) && !source.is(DamageTypes.HOT_FLOOR)) return;
+                event.setCanceled(true);
+                // Heat is the fuel: one level a second turns fire into one point of health.
+                var data=p.getPersistentData();
+                if (data.getLong(FED)>l.getGameTime()) return;
+                data.putLong(FED,l.getGameTime()+20);
+                p.heal(1);
+                heat(p,heat-1,p.getEffect(OVERHEAT).getDuration());
+            }
+            case FUSE -> { if (source.is(DamageTypeTags.IS_EXPLOSION)) event.setAmount(event.getAmount()*.2f); }
+            case CHILL -> {
+                var data=p.getPersistentData();
+                long now=l.getGameTime();
+                // A blow swallowed by the hurt cooldown must not waste the shell.
+                if (event.getAmount()<3 || data.getLong(SHELL)>now || p.invulnerableTime>10 || p.getAbilities().instabuild) return;
+                event.setCanceled(true);
+                data.putLong(SHELL,now+120);
+                p.getCooldowns().addCooldown(HAT.get(),120);
+                l.sendParticles(ParticleTypes.SNOWFLAKE,p.getX(),p.getY()+1,p.getZ(),40,.5,.8,.5,.05);
+                l.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.GLASS_BREAK,SoundSource.PLAYERS,1,1.4f);
+                if (source.getEntity() instanceof LivingEntity attacker && attacker!=p) freeze(attacker,60);
+            }
+            case null, default -> {}
+        }
+    }
+
+    public static void freeze(LivingEntity e,int ticks) {
+        if (boss(e)) return;
+        Mycelium.effect(e,FROST,ticks,0);
+        if (!e.hasEffect(FROST)) return;
+        Mycelium.effect(e,MobEffects.MOVEMENT_SLOWDOWN,ticks,9);
+        e.setTicksFrozen(Math.max(e.getTicksFrozen(),e.getTicksRequiredToFreeze()+ticks));
+        if (e instanceof Mob mob && !mob.isNoAi()) {
+            mob.setNoAi(true);
+            mob.getPersistentData().putBoolean(ICED,true);
+        }
+    }
+    /** Woken while frozen: the ice now decides when the mob moves again. */
+    static void keepFrozen(LivingEntity e) { e.getPersistentData().putBoolean(ICED,true); }
+    private static void thaw(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide || !mob.isNoAi() || mob.hasEffect(FROST)
+            || !mob.getPersistentData().getBoolean(ICED) || mob.hasEffect(SLEEP)) return;
+        mob.getPersistentData().remove(ICED);
+        mob.setNoAi(false);
+    }
+
+    /** A greedy hat pays for up to half of a blow: one nugget for two points of damage. */
+    private static void pay(LivingDamageEvent.Pre event) {
+        if (!(event.getEntity() instanceof Player p) || p.level().isClientSide || Hat.worn(p)!=Kind.MINT
+            || p.getAbilities().instabuild || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        float half=event.getNewDamage()/2;
+        if (half<=0) return;
+        // Even a scratch costs a whole nugget, otherwise most blows would pass for free.
+        int price=spend(p,(int)Math.min(4096,Math.ceil(half/2-1e-4)));
+        if (price==0) return;
+        float saved=Math.min(half,2*price);
+        event.setNewDamage(event.getNewDamage()-saved);
+        p.level().playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.CHAIN_BREAK,SoundSource.PLAYERS,.8f,1.6f);
+        ((ServerLevel)p.level()).sendParticles(Flourish.motes.get(Kind.MINT).get(),p.getX(),p.getY()+1,p.getZ(),12,.4,.6,.4,.05);
+    }
+    private static int spend(Player p,int want) {
+        int paid=0;
+        var bag=p.getInventory();
+        for (int worth:new int[]{1,9,81}) {
+            var coin=worth==1?Items.GOLD_NUGGET:worth==9?Items.GOLD_INGOT:Items.GOLD_BLOCK;
+            for (int i=0;i<bag.getContainerSize() && paid<want;i++) {
+                var stack=bag.getItem(i);
+                while (stack.is(coin) && paid<want) {
+                    stack.shrink(1);
+                    int change=Math.max(0,worth-(want-paid));
+                    paid+=worth-change;
+                    if (change>=9) bag.placeItemBackInInventory(new ItemStack(Items.GOLD_INGOT,change/9));
+                    if (change%9>0) bag.placeItemBackInInventory(new ItemStack(Items.GOLD_NUGGET,change%9));
+                }
+            }
+        }
+        return paid;
+    }
+
+    // ---- hitting
+
+    private static final class Quills { int count; float sum; long last; }
+    private static final Map<LivingEntity,Map<UUID,Quills>> PINNED=new WeakHashMap<>();
+
+    private static void damaged(LivingDamageEvent.Post event) {
+        var source=event.getSource();
+        // Only real swings count. Waves and needles must not feed themselves.
+        if (event.getNewDamage()<=0 || !(event.getEntity().level() instanceof ServerLevel l) || !source.is(DamageTypeTags.IS_PLAYER_ATTACK)
+            || !(source.getDirectEntity() instanceof Player p) || event.getEntity()==p) return;
+        var victim=event.getEntity();
+        switch (Hat.worn(p)) {
+            case WICK -> stoke(l,p,victim);
+            case PRICKLE -> {
+                var quills=PINNED.computeIfAbsent(victim,v -> new HashMap<>()).computeIfAbsent(p.getUUID(),u -> new Quills());
+                if (l.getGameTime()-quills.last>300) { quills.count=0; quills.sum=0; }
+                quills.last=l.getGameTime();
+                quills.sum+=event.getNewDamage();
+                Mycelium.effect(victim,NEEDLES,300,0);
+                if (++quills.count<10) return;
+                float burst=quills.sum*.5f;
+                quills.count=0;
+                quills.sum=0;
+                l.sendParticles(ParticleTypes.CRIT,victim.getX(),victim.getY(.5),victim.getZ(),30,.4,.5,.4,.3);
+                l.playSound(null,victim.getX(),victim.getY(),victim.getZ(),SoundEvents.TRIDENT_HIT,SoundSource.PLAYERS,1,.7f);
+                if (victim.isAlive()) victim.hurt(p.damageSources().source(THORN,p),burst);
+            }
+            case null, default -> {}
+        }
+    }
+
+    /** Heat lives in the level of the effect: one level per blow, and all of it fades 10 seconds after the last one. */
+    private static int heat(Player p) {
+        var effect=p.getEffect(OVERHEAT);
+        return effect==null?0:effect.getAmplifier()+1;
+    }
+    private static void heat(Player p,int heat,int ticks) {
+        p.removeEffect(OVERHEAT);
+        if (heat>0 && ticks>0) p.addEffect(new MobEffectInstance(OVERHEAT,ticks,heat-1,false,false,true));
+    }
+
+    private static void stoke(ServerLevel l,Player p,LivingEntity victim) {
+        // One swing with a sweep is one portion of heat.
+        var data=p.getPersistentData();
+        if (data.getLong(HEATED)==l.getGameTime()) return;
+        data.putLong(HEATED,l.getGameTime());
+        int heat=heat(p);
+        if (heat<MAX_HEAT) {
+            heat(p,heat+1,200);
+            if (heat+1==MAX_HEAT) l.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.FIRECHARGE_USE,SoundSource.PLAYERS,1,.8f);
+            return;
+        }
+        heat(p,0,0);
+        var look=p.getLookAngle();
+        var from=p.getEyePosition();
+        for (int i=1;i<=5;i++) {
+            var at=from.add(look.scale(i));
+            l.sendParticles(ParticleTypes.FLAME,at.x,at.y-.4,at.z,8,.12*i,.15,.12*i,.02);
+        }
+        l.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.BLAZE_SHOOT,SoundSource.PLAYERS,.8f,1);
+        victim.igniteForSeconds(5);
+        for (var mob:enemies(l,from,5)) {
+            if (mob==victim || mob.getBoundingBox().getCenter().subtract(from).normalize().dot(look)<.6 || !p.hasLineOfSight(mob)) continue;
+            mob.igniteForSeconds(5);
+            mob.hurt(l.damageSources().indirectMagic(p,p),10);
+        }
+    }
+
+    // ---- being noticed
+
+    /** The dead leave their own alone until struck. */
+    private static boolean calm(LivingEntity mob,Player p) {
+        return mob.getType().is(EntityTypeTags.UNDEAD) && !boss(mob) && mob.getLastHurtByMob()!=p;
+    }
+    private static void forget(Mob mob) {
+        mob.setTarget(null);
+        if (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET,MemoryStatus.REGISTERED))
+            mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+    }
+    private static boolean drowse(ServerLevel l,Mob mob) {
+        var data=mob.getPersistentData();
+        if (boss(mob) || data.getLong(NAP)>l.getGameTime()) return false;
+        data.putLong(NAP,l.getGameTime()+600);
+        Slumber.nap(mob,100);
+        return true;
+    }
+    /** Wardens and some modded mobs pick a victim without telling anyone. Only a fresh choice counts, not a long fight. */
+    private static void notice(ServerLevel l,Mob mob,Player p) {
+        var data=mob.getPersistentData();
+        boolean aimed=mob.getTarget()==p;
+        if (aimed==data.getBoolean(AIMED)) return;
+        data.putBoolean(AIMED,aimed);
+        if (aimed && drowse(l,mob)) {
+            forget(mob);
+            data.putBoolean(AIMED,false);
+        }
+    }
+    private static void target(LivingChangeTargetEvent event) {
+        if (!(event.getEntity() instanceof Mob mob) || !(event.getNewAboutToBeSetTarget() instanceof Player p)
+            || !(mob.level() instanceof ServerLevel l)) return;
+        switch (Hat.worn(p)) {
+            case ZOMBIUM -> { if (calm(mob,p)) event.setCanceled(true); }
+            case DOZE -> {
+                if (mob instanceof Enemy && mob.getTarget()!=p && drowse(l,mob)) event.setCanceled(true);
+            }
+            case null, default -> {}
+        }
+    }
+    private static void seen(LivingEvent.LivingVisibilityEvent event) {
+        if (event.getEntity() instanceof Player p && Hat.worn(p)==Kind.DOZE) event.modifyVisibility(.5);
+    }
+
+    // ---- food
+
+    private static boolean spoiled(ItemStack stack,LivingEntity eater) {
+        var food=stack.getFoodProperties(eater);
+        return food!=null && food.effects().stream().anyMatch(e -> e.effect().getEffect().value().getCategory()==MobEffectCategory.HARMFUL);
+    }
+    private static void digest(MobEffectEvent.Applicable event) {
+        // The food hands out its effects on the very last tick of eating.
+        if (event.getEntity() instanceof Player p && Hat.worn(p)==Kind.ZOMBIUM && p.isUsingItem() && p.getUseItemRemainingTicks()<=0
+            && event.getEffectInstance().getEffect().value().getCategory()==MobEffectCategory.HARMFUL && spoiled(p.getUseItem(),p))
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+    }
+    private static void eaten(LivingEntityUseItemEvent.Finish event) {
+        if (!(event.getEntity() instanceof Player p) || p.level().isClientSide || Hat.worn(p)!=Kind.ZOMBIUM || !spoiled(event.getItem(),p)) return;
+        var had=event.getItem().getFoodProperties(p);
+        var food=p.getFoodData();
+        food.setFoodLevel(Math.min(20,food.getFoodLevel()+Math.max(0,8-had.nutrition())));
+        food.setSaturation(Math.min(food.getFoodLevel(),food.getSaturationLevel()+Math.max(0,12.8f-had.saturation())));
+    }
+
+    // ---- mining
+
+    private static void mine(BlockEvent.BreakEvent event) {
+        if (blasting || event.isCanceled() || !(event.getPlayer() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel l)
+            || Hat.worn(p)!=Kind.FUSE || !event.getState().is(Tags.Blocks.ORES) || p.getAbilities().instabuild
+            || !p.hasCorrectToolForDrops(event.getState(),l,event.getPos())) return;
+        var data=p.getPersistentData();
+        if (data.getLong(BLAST)>l.getGameTime()) return;
+        data.putLong(BLAST,l.getGameTime()+60);
+        blasting=true;
+        try { blast(l,p,event.getPos().immutable()); }
+        finally { blasting=false; }
+    }
+
+    private static void blast(ServerLevel l,ServerPlayer p,BlockPos center) {
+        var tool=p.getMainHandItem();
+        var loot=new ArrayList<ItemStack>();
+        int xp=0;
+        for (var q:BlockPos.betweenClosed(center.offset(-BLAST_RADIUS,-BLAST_RADIUS,-BLAST_RADIUS),center.offset(BLAST_RADIUS,BLAST_RADIUS,BLAST_RADIUS))) {
+            if (q.equals(center) || !l.hasChunkAt(q)) continue;
+            var at=q.immutable();
+            var state=l.getBlockState(at);
+            // Fluids stay, and so does anything with contents, unbreakable or too hard for this pickaxe.
+            if (state.isAir() || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock || state.hasBlockEntity()
+                || state.getDestroySpeed(l,at)<0 || !p.hasCorrectToolForDrops(state,l,at)
+                || CommonHooks.fireBlockBreak(l,p.gameMode.getGameModeForPlayer(),p,at,state).isCanceled()) continue;
+            var used=Dreams.lucky(p,state,tool);
+            if (used==null) used=tool;
+            for (var stack:Block.getDrops(state,l,at,null,p,used)) merge(loot,stack);
+            xp+=state.getExpDrop(l,at,null,p,used);
+            l.setBlock(at,state.getFluidState().createLegacyBlock(),Block.UPDATE_ALL);
+        }
+        for (var stack:loot) Block.popResource(l,center,stack);
+        if (xp>0) net.minecraft.world.entity.ExperienceOrb.award(l,center.getCenter(),xp);
+        l.sendParticles(ParticleTypes.EXPLOSION_EMITTER,center.getX()+.5,center.getY()+.5,center.getZ()+.5,1,0,0,0,0);
+        l.playSound(null,center,SoundEvents.GENERIC_EXPLODE.value(),SoundSource.PLAYERS,1,1);
+    }
+    private static void merge(List<ItemStack> loot,ItemStack add) {
+        for (var stack:loot) if (ItemStack.isSameItemSameComponents(stack,add)) {
+            int move=Math.min(add.getCount(),stack.getMaxStackSize()-stack.getCount());
+            stack.grow(move);
+            add.shrink(move);
+            if (add.isEmpty()) return;
+        }
+        if (!add.isEmpty()) loot.add(add.copy());
+    }
+
+    // ---- death
+
+    /** Moves the hat out of the drops instead of copying it, so grave mods can never see a second one. */
+    private static void keep(LivingDropsEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        for (var it=event.getDrops().iterator();it.hasNext();) {
+            var stack=it.next().getItem();
+            if (Hat.kind(stack)!=Kind.SNOT) continue;
+            var root=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+            root.put(KEPT,stack.save(p.registryAccess()));
+            p.getPersistentData().put(Player.PERSISTED_NBT_TAG,root);
+            it.remove();
+            return;
+        }
+    }
+    private static void respawn(PlayerEvent.PlayerRespawnEvent event) {
+        var p=event.getEntity();
+        var root=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if (!root.contains(KEPT)) return;
+        var hat=ItemStack.parseOptional(p.registryAccess(),root.getCompound(KEPT));
+        root.remove(KEPT);
+        p.getPersistentData().put(Player.PERSISTED_NBT_TAG,root);
+        if (hat.isEmpty() || p.getInventory().contains(hat)) return;
+        if (p.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) p.setItemSlot(EquipmentSlot.HEAD,hat);
+        else p.getInventory().placeItemBackInInventory(hat);
+    }
+}
