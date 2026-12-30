@@ -4,10 +4,10 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.RenderGuiEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -32,9 +32,9 @@ public final class Runner {
         if (mc.player==null || mc.options.hideGui || mc.screen!=null) return;
         var g=event.getGuiGraphics();
         animate(g,Util.getMillis());
-        if (mc.player.hasEffect(SLEEP)) {
+        if (mc.player.hasEffect(SLEEP.get())) {
             g.fillGradient(0,0,g.guiWidth(),g.guiHeight(),0xb0101539,0xcc152456);
-            dreams(g,(double)mc.level.getGameTime()+mc.getTimer().getGameTimeDeltaPartialTick(false));
+            dreams(g,(double)mc.level.getGameTime()+mc.getFrameTime());
             g.drawCenteredString(mc.font,tr("sleeping"),g.guiWidth()/2,g.guiHeight()/2-24,0xffe9d8ff);
         }
     }
@@ -43,13 +43,13 @@ public final class Runner {
 
     private static void dreams(GuiGraphics g,double ticks) {
         int w=g.guiWidth(),h=g.guiHeight();
-        int count=Math.clamp(w/24,16,40);
+        int count=net.minecraft.util.Mth.clamp(w/24,16,40);
         for (int i=0;i<count;i++) {
             int size=9+i*7%13;
             double phase=(ticks/(82+i*13%61)+i*.618034)%1;
             int y=(int)(h-phase*(h+size));
             int x=(int)((i+.5)*w/count+Math.sin(phase*7+i*2)*9)-size/2;
-            float alpha=Math.clamp((Math.abs(y+size/2-h/2+20)-size/2-5)/16f,0f,1f);
+            float alpha=net.minecraft.util.Mth.clamp((Math.abs(y+size/2-h/2+20)-size/2-5)/16f,0f,1f);
             if (Math.abs(x+size/2-w/2)<145) g.setColor(1,1,1,alpha);
             g.blit(Z,x,y,size,size,0,0,12,12,12,12);
             g.setColor(1,1,1,1);

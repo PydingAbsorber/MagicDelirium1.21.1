@@ -10,12 +10,11 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.*;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -26,8 +25,8 @@ public final class BeltScreen extends AbstractContainerScreen<BeltMenu> {
         imageHeight=134;
         inventoryLabelY=40;
     }
-    @SubscribeEvent public static void register(RegisterMenuScreensEvent e) {
-        e.register(BELT_MENU.get(),BeltScreen::new);
+    public static void register() {
+        net.minecraft.client.gui.screens.MenuScreens.register(BELT_MENU.get(),BeltScreen::new);
     }
     @SubscribeEvent public static void tooltip(ItemTooltipEvent e) {
         if (!(e.getItemStack().getItem() instanceof Elixir) || !Minecraft.getInstance().isSameThread() || !Screen.hasShiftDown()) return;
@@ -37,10 +36,10 @@ public final class BeltScreen extends AbstractContainerScreen<BeltMenu> {
     }
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent e) {
         var mc=Minecraft.getInstance();
-        if (mc.screen!=null || mc.player==null || !Screen.hasShiftDown() || e.getScrollDeltaY()==0
+        if (mc.screen!=null || mc.player==null || !Screen.hasShiftDown() || e.getScrollDelta()==0
             || !Belt.held(mc.player).is(BELT.get())) return;
         e.setCanceled(true);
-        if (!mc.player.isUsingItem()) PacketDistributor.sendToServer(new Belt.Cycle(e.getScrollDeltaY()<0));
+        if (!mc.player.isUsingItem()) dev.pyding.delirium.network.Packets.CHANNEL.sendToServer(new Belt.Cycle(e.getScrollDelta()<0));
     }
     @SubscribeEvent public static void hud(RenderGuiEvent.Post e) {
         var mc=Minecraft.getInstance();
@@ -75,6 +74,7 @@ public final class BeltScreen extends AbstractContainerScreen<BeltMenu> {
         }
     }
     @Override public void render(GuiGraphics g,int x,int y,float delta) {
+        renderBackground(g);
         super.render(g,x,y,delta);
         renderTooltip(g,x,y);
     }

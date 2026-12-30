@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DripstoneThickness;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.*;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelData;
 
 /** A still piece of the world where a mushroom lives, seen from one corner. It is lit and shaded like real blocks. */
 final class Diorama implements BlockAndTintGetter {
@@ -91,7 +91,7 @@ final class Diorama implements BlockAndTintGetter {
                 ".n..n n.... n.... ..... .....");
             case PUFF -> new Diorama(k,Biomes.MEADOW,false,2,Map.of(
                 's',of(Blocks.STONE),'g',of(Blocks.GRASS_BLOCK),'e',of(Blocks.EMERALD_ORE),'c',of(Blocks.CALCITE),
-                'h',of(Blocks.SHORT_GRASS),'d',of(Blocks.OXEYE_DAISY),'t',of(Blocks.WHITE_TULIP),'b',of(Blocks.CORNFLOWER)),
+                'h',of(Blocks.GRASS),'d',of(Blocks.OXEYE_DAISY),'t',of(Blocks.WHITE_TULIP),'b',of(Blocks.CORNFLOWER)),
                 "..... .sss. .scs. .ss.. .....",
                 "sggg. ggggg ggggg gggge .ggs.",
                 "sgg.. gh..t gd... h...b ..dh.",
@@ -117,7 +117,7 @@ final class Diorama implements BlockAndTintGetter {
             case DOZE -> new Diorama(k,Biomes.CHERRY_GROVE,false,1,Map.of(
                 'g',of(Blocks.GRASS_BLOCK),'L',of(Blocks.CHERRY_LOG),'l',leaves(Blocks.CHERRY_LEAVES),
                 'p',of(Blocks.PINK_PETALS).setValue(PinkPetalsBlock.AMOUNT,4),'P',of(Blocks.PINK_PETALS).setValue(PinkPetalsBlock.AMOUNT,2),
-                'a',of(Blocks.ALLIUM),'v',of(Blocks.LILY_OF_THE_VALLEY),'t',of(Blocks.PINK_TULIP),'h',of(Blocks.SHORT_GRASS)),
+                'a',of(Blocks.ALLIUM),'v',of(Blocks.LILY_OF_THE_VALLEY),'t',of(Blocks.PINK_TULIP),'h',of(Blocks.GRASS)),
                 "ggggg ggggg ggggg ggggg ggggg",
                 "Lp.at pP..h a...P v..Pp tpPv.",
                 "Ll... l.... ..... ..... .....",
@@ -205,15 +205,18 @@ final class Diorama implements BlockAndTintGetter {
 
     /** Fluids know nothing about poses and write their place within the chunk. */
     private record Poured(VertexConsumer out,PoseStack.Pose pose,BlockPos at) implements VertexConsumer {
-        @Override public VertexConsumer addVertex(float x,float y,float z) {
-            out.addVertex(pose,x-at.getX(),y-at.getY(),z-at.getZ());
+        @Override public VertexConsumer vertex(double x,double y,double z) {
+            out.vertex(pose.pose(),(float)x-at.getX(),(float)y-at.getY(),(float)z-at.getZ());
             return this;
         }
-        @Override public VertexConsumer setColor(int r,int g,int b,int a) { out.setColor(r,g,b,a); return this; }
-        @Override public VertexConsumer setUv(float u,float v) { out.setUv(u,v); return this; }
-        @Override public VertexConsumer setUv1(int u,int v) { out.setUv1(u,v); return this; }
-        @Override public VertexConsumer setUv2(int u,int v) { out.setUv2(u,v); return this; }
-        @Override public VertexConsumer setNormal(float x,float y,float z) { out.setNormal(pose,x,y,z); return this; }
+        @Override public VertexConsumer color(int r,int g,int b,int a) { out.color(r,g,b,a); return this; }
+        @Override public VertexConsumer uv(float u,float v) { out.uv(u,v); return this; }
+        @Override public VertexConsumer overlayCoords(int u,int v) { out.overlayCoords(u,v); return this; }
+        @Override public VertexConsumer uv2(int u,int v) { out.uv2(u,v); return this; }
+        @Override public VertexConsumer normal(float x,float y,float z) { out.normal(pose.normal(),x,y,z); return this; }
+        @Override public void endVertex() { out.endVertex(); }
+        @Override public void defaultColor(int r,int g,int b,int a) { out.defaultColor(r,g,b,a); }
+        @Override public void unsetDefaultColor() { out.unsetDefaultColor(); }
     }
 
     private static final class Paint extends RenderType {

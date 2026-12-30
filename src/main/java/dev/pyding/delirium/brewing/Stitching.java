@@ -24,8 +24,8 @@ public final class Stitching extends BlockEntity {
 
     public Stitching(BlockPos pos,BlockState state) { super(MagicDelirium.STITCHING.get(),pos,state); }
 
-    @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries) {
-        super.saveAdditional(tag,registries);
+    @Override protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         tag.putInt("leather",leather);
         tag.putInt("thread",thread);
         tag.putInt("slime",slime);
@@ -33,12 +33,12 @@ public final class Stitching extends BlockEntity {
         tag.putInt("count",count);
         tag.putIntArray("decanted",decanted);
         tag.putLong("aging",aging);
-        if(!helmet.isEmpty()) tag.put("helmet",helmet.save(registries));
+        if(!helmet.isEmpty()) tag.put("helmet",helmet.save(new CompoundTag()));
         if(charm!=null) tag.putString("charm",charm.id());
         for(var k:caps) tag.putBoolean(k.id(),true);
     }
-    @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries) {
-        super.loadAdditional(tag,registries);
+    @Override public void load(CompoundTag tag) {
+        super.load(tag);
         leather=tag.getInt("leather");
         thread=tag.getInt("thread");
         slime=tag.getInt("slime");
@@ -47,13 +47,13 @@ public final class Stitching extends BlockEntity {
         aging=tag.getLong("aging");
         var moved=tag.getIntArray("decanted");
         for(int i=0;i<3;i++) decanted[i]=moved.length==3?moved[i]:0;
-        helmet=ItemStack.parseOptional(registries,tag.getCompound("helmet"));
+        helmet=ItemStack.of(tag.getCompound("helmet"));
         charm=null;
         for(var k:Kind.values()) if(k.id().equals(tag.getString("charm"))) charm=k;
         caps.clear();
         for(var k:Kind.values()) if(tag.getBoolean(k.id())) caps.add(k);
     }
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    @Override public CompoundTag getUpdateTag() {
         var tag=new CompoundTag();
         tag.putIntArray("decanted",decanted);
         return tag;

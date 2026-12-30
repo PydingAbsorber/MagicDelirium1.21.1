@@ -1,12 +1,10 @@
 package dev.pyding.delirium.item;
 
-import com.mojang.serialization.Codec;
 import dev.pyding.delirium.mushroom.Kind;
 import dev.pyding.delirium.mushroom.Spores;
 import java.util.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.*;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.*;
@@ -16,7 +14,6 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.level.Level;
@@ -32,37 +29,43 @@ public final class Hat extends ArmorItem {
     public static final int DURABILITY=100, INFUSED=2*DURABILITY;
     /** One hunger point buys this much durability per level of the enchantment. */
     public static final int MEAL=10;
-    private static final ResourceKey<Enchantment> FEEDING=ResourceKey.create(Registries.ENCHANTMENT,id("feeding"));
-    private static final TagKey<Item> MUSHROOMS=ItemTags.create(ResourceLocation.fromNamespaceAndPath("c","mushrooms"));
-    public static final Codec<Kind> CODEC=Codec.stringResolver(Kind::id,name -> {
-        for (var k:Kind.values()) if (k.id().equals(name)) return k;
-        return null;
-    });
+    private static final String CHARM="HatCharm", DOSE="HatDose";
+    private static final TagKey<Item> MUSHROOMS=ItemTags.create(ResourceLocation.fromNamespaceAndPath("forge","mushrooms"));
 
-    public Hat() { super(FELT,Type.HELMET,new Properties().durability(DURABILITY).rarity(Rarity.UNCOMMON)); }
+    public Hat() { super(FELT,Type.HELMET,new Properties().rarity(Rarity.UNCOMMON)); }
 
-    public static ArmorMaterial felt() {
-        return new ArmorMaterial(Map.of(Type.HELMET,1),15,SoundEvents.ARMOR_EQUIP_LEATHER,
-            () -> Ingredient.of(MUSHROOMS),
-            List.of(new ArmorMaterial.Layer(id("hat"))),0,0);
+    public static final ArmorMaterial FELT=new ArmorMaterial() {
+        @Override public int getDurabilityForType(Type type) { return DURABILITY; }
+        @Override public int getDefenseForType(Type type) { return type==Type.HELMET?1:0; }
+        @Override public int getEnchantmentValue() { return 15; }
+        @Override public net.minecraft.sounds.SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_LEATHER; }
+        @Override public Ingredient getRepairIngredient() { return Ingredient.of(MUSHROOMS); }
+        @Override public String getName() { return id("hat").toString(); }
+        @Override public float getToughness() { return 0; }
+        @Override public float getKnockbackResistance() { return 0; }
+    };
+    @Override public int getMaxDamage(ItemStack stack) { return kind(stack)==null?DURABILITY:INFUSED; }
+    @Override public Rarity getRarity(ItemStack stack) {
+        return kind(stack)==null?super.getRarity(stack):stack.isEnchanted()?Rarity.EPIC:Rarity.RARE;
+    }
+    @Override public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+        consumer.accept(dev.pyding.delirium.client.HatModel.EXTENSION);
     }
 
     /** Keeps the enchantments and name of the hat or helmet it was made from. */
     public static ItemStack infuse(ItemStack hat,Kind kind) {
         var result=hat.copyWithCount(1);
-        result.set(CHARM.get(),kind);
-        result.set(DataComponents.MAX_DAMAGE,INFUSED);
-        result.set(DataComponents.RARITY,Rarity.RARE);
+        result.getOrCreateTag().putString(CHARM,kind.id());
         result.setDamageValue(0);
         return result;
     }
 
     // ---- the potion inside
 
-    public static ItemStack dose(ItemStack hat) { return hat.getOrDefault(DOSE.get(),ItemContainerContents.EMPTY).copyOne(); }
+    public static ItemStack dose(ItemStack hat) { var inside=hat.getTagElement(DOSE); return inside==null?ItemStack.EMPTY:ItemStack.of(inside); }
     private static void keep(ItemStack hat,ItemStack dose) {
-        if (dose.isEmpty()) hat.remove(DOSE.get());
-        else hat.set(DOSE.get(),ItemContainerContents.fromItems(List.of(dose)));
+        if (dose.isEmpty()) hat.removeTagKey(DOSE);
+        else hat.getOrCreateTag().put(DOSE,dose.save(new net.minecraft.nbt.CompoundTag()));
     }
     private static boolean fits(ItemStack hat,ItemStack potion) {
         return kind(hat)==Kind.PRICKLE && Spores.harmful(potion);
@@ -93,7 +96,7 @@ public final class Hat extends ArmorItem {
         return true;
     }
     /** A hat about to fall apart hands the potion back. */
-    @Override public <T extends LivingEntity> int damageItem(ItemStack hat,int amount,T owner,java.util.function.Consumer<Item> broken) {
+    @Override public <T extends LivingEntity> int damageItem(ItemStack hat,int amount,T owner,java.util.function.Consumer<T> broken) {
         if (owner instanceof Player p && hat.getDamageValue()+amount>=hat.getMaxDamage()) {
             var inside=dose(hat);
             if (!inside.isEmpty()) {
@@ -103,9 +106,9 @@ public final class Hat extends ArmorItem {
         }
         return amount;
     }
-    @Override public void onDestroyed(net.minecraft.world.entity.item.ItemEntity hat) {
+    @Override public void onDestroyed(net.minecraft.world.entity.item.ItemEntity hat,net.minecraft.world.damagesource.DamageSource source) {
         var inside=dose(hat.getItem());
-        if (!inside.isEmpty()) ItemUtils.onContainerDestroyed(hat,List.of(inside));
+        if (!inside.isEmpty()) ItemUtils.onContainerDestroyed(hat,java.util.stream.Stream.of(inside));
     }
 
     /** Any mushroom mends the hat on an anvil. Many mods leave theirs out of the common tag. */
@@ -118,11 +121,7 @@ public final class Hat extends ArmorItem {
             || name.contains("mushroom") || name.contains("toadstool") || name.endsWith("fungus") || name.endsWith("shroom");
     }
 
-    public static int feeding(ItemStack stack) {
-        for (var e:stack.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY).entrySet())
-            if (e.getKey().is(FEEDING)) return e.getIntValue();
-        return 0;
-    }
+    public static int feeding(ItemStack stack) { return stack.getEnchantmentLevel(FEEDING.get()); }
 
     /** Every two seconds the enchanted hat eats up to half a hunger point. It never takes the last three drumsticks. */
     public static void eat(Player p) {
@@ -136,7 +135,12 @@ public final class Hat extends ArmorItem {
         p.causeFoodExhaustion(2f*mended/bite);
     }
 
-    public static Kind kind(ItemStack stack) { return stack.is(HAT.get())?stack.get(CHARM.get()):null; }
+    public static Kind kind(ItemStack stack) { 
+        if (!stack.is(HAT.get()) || !stack.hasTag()) return null;
+        var name=stack.getTag().getString(CHARM);
+        for (var k:Kind.values()) if (k.id().equals(name)) return k;
+        return null;
+    }
     public static Kind worn(LivingEntity e) { return kind(e.getItemBySlot(EquipmentSlot.HEAD)); }
 
     /** Mushrooms never treat someone in a mushroom hat as an enemy. */
@@ -171,10 +175,9 @@ public final class Hat extends ArmorItem {
         return best;
     }
 
-    @Override public ResourceLocation getArmorTexture(ItemStack stack,Entity entity,EquipmentSlot slot,
-                                                      ArmorMaterial.Layer layer,boolean inner) {
+    @Override public String getArmorTexture(ItemStack stack,Entity entity,EquipmentSlot slot,String layer) {
         // HatModel draws the baked item model.
-        return ResourceLocation.withDefaultNamespace("textures/atlas/blocks.png");
+        return "minecraft:textures/atlas/blocks.png";
     }
 
     public static Component heading(Kind kind,int part) {
@@ -192,16 +195,16 @@ public final class Hat extends ArmorItem {
             var match=PERCENT.matcher(line);
             int from=0;
             while (match.find()) {
-                row.append(Component.literal(line.substring(from,match.start())).withColor(text));
-                row.append(Component.literal(match.group()).withColor(number));
+                row.append(Component.literal(line.substring(from,match.start())).withStyle(s -> s.withColor(text)));
+                row.append(Component.literal(match.group()).withStyle(s -> s.withColor(number)));
                 from=match.end();
             }
-            result.add(row.append(Component.literal(line.substring(from)).withColor(text)));
+            result.add(row.append(Component.literal(line.substring(from)).withStyle(s -> s.withColor(text))));
         }
         return result;
     }
 
-    @Override public void appendHoverText(ItemStack stack,TooltipContext context,List<Component> lines,TooltipFlag flag) {
+    @Override public void appendHoverText(ItemStack stack,Level level,List<Component> lines,TooltipFlag flag) {
         var kind=kind(stack);
         lines.add(tr("hat.peace").copy().withStyle(ChatFormatting.GREEN));
         int feeding=feeding(stack);

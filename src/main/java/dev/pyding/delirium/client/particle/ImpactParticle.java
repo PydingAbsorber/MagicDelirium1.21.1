@@ -261,6 +261,7 @@ final class ImpactParticle extends NoRenderParticle {
             this.radius=radius;
             lifetime=life;
             setSprite(frame(reel,0));
+            setBoundingBox(new AABB(x,y,z,x,y,z).inflate(radius,2,radius));
             var p=new BlockPos.MutableBlockPos();
             for (int bx=Mth.floor(x-radius);bx<=Mth.floor(x+radius);bx++) for (int bz=Mth.floor(z-radius);bz<=Mth.floor(z+radius);bz++) {
                 for (int by=Mth.floor(y+.6);by>=Mth.floor(y-1.6);by--) {
@@ -286,7 +287,6 @@ final class ImpactParticle extends NoRenderParticle {
             if (age++>=lifetime) { remove(); return; }
             if (still<0) setSprite(frame(reel,period>0?age%period*reel.count/period:intro>0?age*reel.count/intro:age*reel.count/lifetime));
         }
-        @Override public AABB getRenderBoundingBox(float delta) { return new AABB(x,y,z,x,y,z).inflate(radius,2,radius); }
         @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
         @Override public void render(VertexConsumer out,Camera camera,float delta) {
             var eye=camera.getPosition();
@@ -302,8 +302,8 @@ final class ImpactParticle extends NoRenderParticle {
         }
         private void corner(VertexConsumer out,Tile t,float px,float py,float pz,float dx,float dz,float alpha) {
             float u=(float)(dx/radius*.5+.5), v=(float)(dz/radius*.5+.5);
-            out.addVertex(px+dx,py+t.y,pz+dz).setUv(Mth.lerp(u,getU0(),getU1()),Mth.lerp(v,getV0(),getV1()))
-                .setColor(1f,1f,1f,alpha).setLight(glow?0xf000f0:t.light);
+            out.vertex(px+dx,py+t.y,pz+dz).uv(Mth.lerp(u,getU0(),getU1()),Mth.lerp(v,getV0(),getV1()))
+                .color(1f,1f,1f,alpha).uv2(glow?0xf000f0:t.light).endVertex();
         }
     }
 }

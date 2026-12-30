@@ -14,7 +14,6 @@ import net.minecraft.sounds.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -31,9 +30,9 @@ public final class Trails extends SavedData {
     private final Map<UUID,List<Node>> nodes=new HashMap<>();
 
     public static Trails of(ServerLevel l) {
-        return l.getServer().overworld().getDataStorage().computeIfAbsent(new Factory<>(Trails::new,Trails::load),ID+"_trails");
+        return l.getServer().overworld().getDataStorage().computeIfAbsent(Trails::load,Trails::new,ID+"_trails");
     }
-    private static Trails load(CompoundTag tag,HolderLookup.Provider registries) {
+    private static Trails load(CompoundTag tag) {
         var trails=new Trails();
         for (var entry:tag.getList("players",Tag.TAG_COMPOUND)) {
             var player=(CompoundTag)entry;
@@ -55,7 +54,7 @@ public final class Trails extends SavedData {
         }
         return trails;
     }
-    @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries) {
+    @Override public CompoundTag save(CompoundTag tag) {
         var players=new ListTag();
         nodes.forEach((id,list) -> {
             var rows=new ListTag();
@@ -110,7 +109,7 @@ public final class Trails extends SavedData {
         long now=p.serverLevel().getGameTime();
         var rows=nodes.getOrDefault(p.getUUID(),List.of()).stream()
             .map(n -> new Paths.Row(n.at,n.name,n.biome,n.number,n.star,(int)Math.max(0,n.ready-now))).toList();
-        PacketDistributor.sendToPlayer(p,new Paths(here,rows));
+        dev.pyding.delirium.network.Packets.send(p,new Paths(here,rows));
     }
 
     /** Everything the list can ask for. The server trusts nothing but the player's identity. */
@@ -122,7 +121,7 @@ public final class Trails extends SavedData {
         switch (act.what()) {
             case Paths.STAR -> n.star=!n.star;
             case Paths.NAME -> {
-                n.name=net.minecraft.util.StringUtil.filterText(act.text()).strip();
+                n.name=net.minecraft.SharedConstants.filterText(act.text()).strip();
                 if (n.name.length()>Paths.LENGTH) n.name=n.name.substring(0,Paths.LENGTH);
                 var level=p.server.getLevel(n.at.dimension());
                 if (level!=null && level.isLoaded(n.at.pos()) && level.getBlockEntity(n.at.pos()) instanceof Mycelium root) {
@@ -165,7 +164,7 @@ public final class Trails extends SavedData {
     }
     private static void depart(ServerLevel l,Player p) {
         l.sendParticles(ParticleTypes.PORTAL,p.getX(),p.getY()+1,p.getZ(),50,.3,.7,.3,.4);
-        l.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.PLAYER_TELEPORT,SoundSource.PLAYERS,1,1);
+        l.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.CHORUS_FRUIT_TELEPORT,SoundSource.PLAYERS,1,1);
     }
 
     /** Beside the mushroom if possible, otherwise inside it: caps have no collision. */

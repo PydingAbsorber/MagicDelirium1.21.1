@@ -3,9 +3,11 @@ package dev.pyding.delirium.brewing;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.pyding.delirium.MagicDelirium;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.item.ItemStack;
 
 public record BrewStats(int power,int radius,int duration) {
+    private static final String TAG="BrewStats";
     static final BrewStats BASE=new BrewStats(1,1,1);
     public static final Codec<BrewStats> CODEC=RecordCodecBuilder.create(b->b.group(
         Codec.INT.optionalFieldOf("power",1).forGetter(BrewStats::power),
@@ -23,7 +25,13 @@ public record BrewStats(int power,int radius,int duration) {
     }
     public static net.minecraft.network.chat.Component price(int each) { return price(each,each,each); }
 
-    public static BrewStats of(ItemStack stack) { return stack.getOrDefault(MagicDelirium.STATS.get(),BASE); }
+    public static BrewStats of(ItemStack stack) {
+        if (!stack.hasTag()) return BASE;
+        return CODEC.parse(NbtOps.INSTANCE,stack.getTag().getCompound(TAG)).result().orElse(BASE);
+    }
+    public void save(ItemStack stack) {
+        stack.getOrCreateTag().put(TAG,CODEC.encodeStart(NbtOps.INSTANCE,this).result().orElseThrow());
+    }
     /** Raises every number which helps the potion. Penalties stay as they are. */
     BrewStats raise(double times) {
         return new BrewStats(up(power,times),up(radius,times),up(duration,times));
@@ -41,9 +49,9 @@ public record BrewStats(int power,int radius,int duration) {
     int boom() { return bonus(10,5); }
     int burn() { return bonus(4,10); }
     /** Percent of healing taken away. */
-    int wither() { return Math.clamp(25+power,0,100); }
+    int wither() { return net.minecraft.util.Mth.clamp(25+power,0,100); }
     /** Share of a hit sent back: half, and 3% more for every 4 points of power. */
-    double reflection() { return Math.clamp(power<1?(4d+power)/10:.5+(power-1)*.0075,0,2.5); }
+    double reflection() { return net.minecraft.util.Mth.clamp(power<1?(4d+power)/10:.5+(power-1)*.0075,0,2.5); }
     /** Share of a hit taken away: 40%, and 1% more for every 3 points of power. */
     double shield() { return power<1?.4*factor(power):Math.min(.95,.4+(power-1)/300d); }
     /** Nuggets for one mob, up to a whole block of gold. */

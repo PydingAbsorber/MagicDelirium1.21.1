@@ -6,7 +6,6 @@ import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.mushroom.Ember;
 import dev.pyding.delirium.mushroom.Kind;
 import java.util.*;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
@@ -18,11 +17,10 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ThrownPotion;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
 
 import static dev.pyding.delirium.mushroom.Mycelium.*;
 
@@ -38,18 +36,23 @@ public final class Splash {
         };
     }
 
+    /** Creative players keep what they use. */
+    public static void spend(ItemStack stack,int count,Player owner) {
+        if (owner==null || !owner.getAbilities().instabuild) stack.shrink(count);
+    }
+
     public static void toss(Level level,Player player,ItemStack stack,int color) {
         level.playSound(null, player.getX(),player.getY(),player.getZ(),SoundEvents.SPLASH_POTION_THROW,
             SoundSource.PLAYERS,.5f,.95f);
         if (!level.isClientSide) {
             var bottle = new ThrownPotion(level,player);
             ItemStack dose = stack.copyWithCount(1);
-            dose.set(DataComponents.POTION_CONTENTS,new PotionContents(Optional.empty(),Optional.of(color),List.of()));
+            dose.getOrCreateTag().putInt("CustomPotionColor",color);
             bottle.setItem(dose);
             bottle.shootFromRotation(player,player.getXRot(),player.getYRot(),-20,.5f,1);
             level.addFreshEntity(bottle);
         }
-        stack.consume(1,player);
+        Splash.spend(stack,1,player);
     }
 
     public static void impact(ProjectileImpactEvent event) {
@@ -84,8 +87,8 @@ public final class Splash {
             for (int i=0;i<mobs.size();i++) {
                 var mob=mobs.get(i);
                 var target=mobs.get((i+1)%mobs.size());
-                var old=mob.getExistingDataOrNull(MagicDelirium.FIGHT);
-                mob.setData(MagicDelirium.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160,1200),false,stats.strength(1)));
+                var old=MagicDelirium.FIGHT.get(mob);
+                MagicDelirium.FIGHT.put(mob,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160,1200),false,stats.strength(1)));
                 aim(mob,target);
             }
             return;
@@ -106,8 +109,8 @@ public final class Splash {
                 var target=level.getNearestEntity(Mob.class,net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(9),
                     mob,mob.getX(),mob.getY(),mob.getZ(),mob.getBoundingBox().inflate(9));
                 if (target==null) return;
-                var old=mob.getExistingDataOrNull(MagicDelirium.FIGHT);
-                mob.setData(MagicDelirium.FIGHT,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160,1200),false,stats.strength(1)));
+                var old=MagicDelirium.FIGHT.get(mob);
+                MagicDelirium.FIGHT.put(mob,new Fight(target,old==null?mob.getTarget():old.previous(),level.getGameTime()+stats.ticks(160,1200),false,stats.strength(1)));
                 aim(mob,target);
             }
             case SNOT -> {
@@ -120,7 +123,7 @@ public final class Splash {
             }
             case HICCUP -> { hop(e,Math.round(stats.strength(12))); if (e instanceof Mob mob) mob.setTarget(null); effect(e,MobEffects.LEVITATION,stats.ticks(60,200),0); }
             case WICK -> {
-                e.igniteForSeconds(stats.ticks(200,600)/20f);
+                e.setSecondsOnFire(stats.ticks(200,600)/20);
                 e.hurt(level.damageSources().indirectMagic(owner,owner),stats.burn());
                 Ember.scorch(e,stats.ticks(200,600),stats.wither());
             }
@@ -139,9 +142,9 @@ public final class Splash {
         }
     }
 
-    public static void power(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+    public static void power(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Mob) || !(event.getSource().getEntity() instanceof Mob attacker)) return;
-        var fight=attacker.getExistingDataOrNull(MagicDelirium.FIGHT);
+        var fight=MagicDelirium.FIGHT.get(attacker);
         if (fight!=null && fight.target==event.getEntity() && fight.end>attacker.level().getGameTime())
             event.setAmount(event.getAmount()*fight.multiplier);
     }
@@ -160,13 +163,13 @@ public final class Splash {
                     net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(7),
                     mob,mob.getX(),mob.getY(),mob.getZ(),mob.getBoundingBox().inflate(7));
                 if (next!=null) {
-                    mob.setData(MagicDelirium.FIGHT,new Fight(next,previous,end,true,multiplier));
+                    MagicDelirium.FIGHT.put(mob,new Fight(next,previous,end,true,multiplier));
                     aim(mob,next);
                 }
                 return;
             }
             if (remaining<=0 || lost) {
-                mob.removeData(MagicDelirium.FIGHT);
+                MagicDelirium.FIGHT.remove(mob);
                 if (mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET,MemoryStatus.REGISTERED)
                     && mob.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null)==target)
                     mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);

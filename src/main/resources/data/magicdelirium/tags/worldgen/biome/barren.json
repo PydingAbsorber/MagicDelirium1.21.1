@@ -1,25 +1,11 @@
 {
   "values": [
-    "#c:is_void",
-    {
-      "id": "compactmachines:machine",
-      "required": false
-    },
-    {
-      "id": "ae2:spatial_storage",
-      "required": false
-    },
-    {
-      "id": "irregular_implements:spectral",
-      "required": false
-    },
-    {
-      "id": "neovitae:dungeon_void",
-      "required": false
-    },
-    {
-      "id": "ars_nouveau:jar",
-      "required": false
-    }
+    "minecraft:the_void",
+    "#forge:is_void",
+    {"id": "compactmachines:machine", "required": false},
+    {"id": "ae2:spatial_storage", "required": false},
+    {"id": "irregular_implements:spectral", "required": false},
+    {"id": "neovitae:dungeon_void", "required": false},
+    {"id": "ars_nouveau:jar", "required": false}
   ]
 }

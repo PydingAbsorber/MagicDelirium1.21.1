@@ -89,7 +89,7 @@ public final class Kettle extends Block implements EntityBlock {
     }
     private static boolean plain(ItemStack stack,Kind kind) {
         // Never boil a mushroom which carries a weather infusion.
-        return stack.is(kind.cap().asItem()) && !stack.has(net.minecraft.core.component.DataComponents.BLOCK_STATE);
+        return stack.is(kind.cap().asItem()) && stack.getTagElement("BlockStateTag")==null;
     }
     private void feed(ServerLevel l,BlockPos p,BlockState s,java.util.function.Predicate<ItemStack> wanted) {
         if(!hot(l,p)) return;
@@ -120,7 +120,7 @@ public final class Kettle extends Block implements EntityBlock {
             l.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,p.getX()+.5,p.getY()+1,p.getZ()+.5,30,.3,.3,.3,.3);
         }
         var drink=k.brew().bottle("");
-        drink.set(STATS.get(),stats);
+        stats.save(drink);
         return field.hat==Kind.ZOMBIUM?java.util.List.of(drink,drink.copy()):java.util.List.of(drink);
     }
 
@@ -135,9 +135,9 @@ public final class Kettle extends Block implements EntityBlock {
     }
 
     public static final IntegerProperty STEP = IntegerProperty.create("step",0,HAT_CHARM);
-    public Kettle() { super(Properties.ofFullCopy(Blocks.CAULDRON)); }
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(STEP); }
-    @Override protected VoxelShape getShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, CollisionContext c) {
+    public Kettle() { super(Properties.copy(Blocks.CAULDRON)); }
+    @Override public void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b) { b.add(STEP); }
+    @Override public VoxelShape getShape(BlockState s, net.minecraft.world.level.BlockGetter l, BlockPos p, CollisionContext c) {
         return Blocks.CAULDRON.defaultBlockState().getShape(l,p,c);
     }
     private static boolean hot(Level l, BlockPos p) {
@@ -156,25 +156,25 @@ public final class Kettle extends Block implements EntityBlock {
         if (!level.isClientSide) level.blockEvent(pos,this,1,0);
     }
 
-    @Override protected boolean triggerEvent(BlockState state,Level level,BlockPos pos,int id,int data) {
+    @Override public boolean triggerEvent(BlockState state,Level level,BlockPos pos,int id,int data) {
         if(id!=1) return super.triggerEvent(state,level,pos,id,data);
         if(level.isClientSide) FieldOutline.show(pos);
         return true;
     }
 
-    public static void inspect(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+    public static void inspect(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
         if (!event.getEntity().isShiftKeyDown() || !event.getLevel().getBlockState(event.getPos()).is(POT.get())) return;
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (event.getLevel().isClientSide) FieldBook.inspect(event.getPos());
     }
 
-    @Override public void appendHoverText(ItemStack stack,Item.TooltipContext context,
+    @Override public void appendHoverText(ItemStack stack,net.minecraft.world.level.BlockGetter context,
             java.util.List<net.minecraft.network.chat.Component> lines,TooltipFlag flag) {
         lines.add(tr("field.inspect").copy().withStyle(net.minecraft.ChatFormatting.GREEN));
     }
 
-    @Override protected void tick(BlockState s, ServerLevel l, BlockPos p, RandomSource r) {
+    @Override public void tick(BlockState s, ServerLevel l, BlockPos p, RandomSource r) {
         int step=s.getValue(STEP);
         if (step<SIMMER || step>=FINISH) return;
         if (!hot(l,p)) { l.scheduleTick(p,this,20); return; }
@@ -187,9 +187,10 @@ public final class Kettle extends Block implements EntityBlock {
         l.playSound(null,p,net.minecraft.sounds.SoundEvents.BREWING_STAND_BREW,net.minecraft.sounds.SoundSource.BLOCKS,1,1);
     }
 
-    @Override protected ItemInteractionResult useItemOn(ItemStack stack,BlockState s,Level level,BlockPos p,
+    @Override public InteractionResult use(BlockState s,Level level,BlockPos p,
                                                         Player player,InteractionHand hand,BlockHitResult hit) {
-        if (!(level instanceof ServerLevel l)) return ItemInteractionResult.SUCCESS;
+        var stack=player.getItemInHand(hand);
+        if (!(level instanceof ServerLevel l)) return InteractionResult.SUCCESS;
         if(s.getValue(STEP)==0) {
             if (!stack.is(Items.WATER_BUCKET)) return hint(player,"water");
             player.setItemInHand(hand,ItemUtils.createFilledResult(stack,player,new ItemStack(Items.BUCKET)));
@@ -199,7 +200,7 @@ public final class Kettle extends Block implements EntityBlock {
         return add(l,p,s,stack,player,hand);
     }
 
-    @Override protected void entityInside(BlockState state,Level level,BlockPos p,net.minecraft.world.entity.Entity e) {
+    @Override public void entityInside(BlockState state,Level level,BlockPos p,net.minecraft.world.entity.Entity e) {
         if(!(level instanceof ServerLevel l) || !(e instanceof net.minecraft.world.entity.item.ItemEntity item)
             || !e.isAlive() || state.getValue(STEP)==0 || e.getY()<p.getY()+.2
             || Math.abs(e.getX()-p.getX()-.5)>.38 || Math.abs(e.getZ()-p.getZ()-.5)>.38) return;
@@ -213,7 +214,7 @@ public final class Kettle extends Block implements EntityBlock {
         else item.getPersistentData().putLong(ID+".retryAt",l.getGameTime()+10);
     }
 
-    @Override protected void onRemove(BlockState state,Level l,BlockPos p,BlockState next,boolean moving) {
+    @Override public void onRemove(BlockState state,Level l,BlockPos p,BlockState next,boolean moving) {
         if(!l.isClientSide && !next.is(this) && (state.getValue(STEP)==SEW || state.getValue(STEP)>=HAT_CRAFT) && l.getBlockEntity(p) instanceof Stitching craft)
             craft.refund(stack->popResource(l,p,stack));
         if(!l.isClientSide && !next.is(this) && state.getValue(STEP)>=RITUAL && state.getValue(STEP)<HAT_CRAFT)
@@ -227,7 +228,7 @@ public final class Kettle extends Block implements EntityBlock {
     }
 
     private static final int[] ORDER={CAP,SECOND,THIRD,FOURTH,SIMMER};
-    private ItemInteractionResult add(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,InteractionHand hand) {
+    private InteractionResult add(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,InteractionHand hand) {
         int step=s.getValue(STEP);
         boolean start=step==1 || step==LEGACY;
         if(step==HAT_CRAFT || start && stack.is(Items.LEATHER_HELMET)) return hat(l,p,s,stack,player);
@@ -237,7 +238,7 @@ public final class Kettle extends Block implements EntityBlock {
         if(start) for(var ritual:RITUALS) if(stack.is(ritual.ingredient(0))) {
             if(!hot(l,p)) return hint(player,"heat");
             if(!Infusion.enough(MushroomField.scan(l,p).stats(),cheap(l,p))) return requirement(l,p,player);
-            stack.consume(1,player);
+            Splash.spend(stack,1,player);
             update(l,p,s,RITUAL+4*ritual.ordinal());
             return hint(player,"need",ritual.ingredient(1).getDescription());
         }
@@ -246,7 +247,7 @@ public final class Kettle extends Block implements EntityBlock {
         if(start) {
             if (!hot(l,p)) return hint(player,"heat");
             if (!(stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof Cap cap)) return hint(player,"cap");
-            stack.consume(1,player);
+            Splash.spend(stack,1,player);
             update(l,p,s,CAP+cap.kind.ordinal());
             return hint(player,"need",cap.kind.ingredientName(0));
         }
@@ -262,7 +263,7 @@ public final class Kettle extends Block implements EntityBlock {
             for(var drink:drinks.subList(1,drinks.size())) give(l,p,player,drink);
             if(!rest.isEmpty()) give(l,p,player,rest);
             update(l,p,s,0);
-            return ItemInteractionResult.CONSUME;
+            return InteractionResult.CONSUME;
         }
         for(int i=0;i<4;i++) if(stage==ORDER[i]) {
             if(stack.isEmpty()) {
@@ -273,7 +274,7 @@ public final class Kettle extends Block implements EntityBlock {
             }
             if(!hot(l,p)) return hint(player,"heat");
             if(!k.accepts(i,stack)) return hint(player,"need",k.ingredientName(i));
-            stack.consume(1,player);
+            Splash.spend(stack,1,player);
             update(l,p,s,ORDER[i+1]+index);
             if(i<3) return hint(player,"need",k.ingredientName(i+1));
             l.scheduleTick(p,this,120);
@@ -292,12 +293,12 @@ public final class Kettle extends Block implements EntityBlock {
         for(int i=0;i<=(step-RITUAL)%4;i++) give(l,p,player,new ItemStack(recipe.ingredient(i)));
     }
 
-    private static ItemInteractionResult requirement(ServerLevel l,BlockPos p,Player player) {
+    private static InteractionResult requirement(ServerLevel l,BlockPos p,Player player) {
         boolean cheap=cheap(l,p);
         return hint(player,"ritual.cost",BrewStats.price(price(Infusion.POWER,cheap),price(Infusion.RADIUS,cheap),price(Infusion.DURATION,cheap)));
     }
 
-    private static ItemInteractionResult infuse(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,int step) {
+    private static InteractionResult infuse(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player,int step) {
         var recipe=RITUALS[(step-RITUAL)/4];
         int slot=(step-RITUAL)%4+1;
         if(stack.isEmpty()) {
@@ -308,14 +309,14 @@ public final class Kettle extends Block implements EntityBlock {
         if(!hot(l,p)) return hint(player,"heat");
         if(slot<4) {
             if(!stack.is(recipe.ingredient(slot))) return hint(player,"need",recipe.ingredient(slot).getDescription());
-            stack.consume(1,player);
+            Splash.spend(stack,1,player);
             update(l,p,s,step+1);
             return slot==3?hint(player,"ritual.last"):hint(player,"need",recipe.ingredient(slot+1).getDescription());
         }
         if(!(stack.getItem() instanceof BlockItem item && item.getBlock() instanceof Cap)) return hint(player,"ritual.last");
         if(!Infusion.enough(MushroomField.scan(l,p).stats(),cheap(l,p))) return requirement(l,p,player);
         var result=recipe.apply(stack);
-        stack.consume(1,player);
+        Splash.spend(stack,1,player);
         update(l,p,s,0);
         give(l,p,player,result);
         for(int i=0;i<4;i++) thrift(l,p,player,new ItemStack(recipe.ingredient(i)));
@@ -324,22 +325,22 @@ public final class Kettle extends Block implements EntityBlock {
     }
 
     /** A thorny hat boils a finished potion down once more. */
-    private static ItemInteractionResult concentrate(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
+    private static InteractionResult concentrate(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
         if(Hat.brewer(l,p)!=Kind.PRICKLE) return hint(player,"cap");
         if(!hot(l,p)) return hint(player,"heat");
         if(Elixir.concentrated(stack)) return hint(player,"concentrate.twice");
         var result=stack.copyWithCount(1);
-        result.set(STATS.get(),BrewStats.of(stack).raise(1.25));
+        BrewStats.of(stack).raise(1.25).save(result);
         Elixir.concentrate(result);
-        stack.consume(1,player);
+        Splash.spend(stack,1,player);
         update(l,p,s,0);
         give(l,p,player,result);
         l.sendParticles(ParticleTypes.WITCH,p.getX()+.5,p.getY()+1,p.getZ()+.5,24,.25,.2,.25,.05);
         return hint(player,"concentrate.done");
     }
 
-    private static ItemInteractionResult stitch(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
-        if(!(l.getBlockEntity(p) instanceof Stitching c)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    private static InteractionResult stitch(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
+        if(!(l.getBlockEntity(p) instanceof Stitching c)) return InteractionResult.PASS;
         if(stack.isEmpty()) {
             c.refund(item->give(l,p,player,item));
             update(l,p,s,1);
@@ -357,7 +358,7 @@ public final class Kettle extends Block implements EntityBlock {
             int least=price(30,cheap(l,p));
             if(stats.power()<least || stats.radius()<least || stats.duration()<least) return hint(player,"weak",BrewStats.price(least));
         }
-        stack.consume(cap!=null?1:leather+thread,player);
+        Splash.spend(stack,cap!=null?1:leather+thread,player);
         c.leather+=leather;
         c.thread+=thread;
         if(cap!=null) c.caps.add(cap);
@@ -378,14 +379,14 @@ public final class Kettle extends Block implements EntityBlock {
         return stats.power()>=least && stats.radius()>=least && stats.duration()>=least;
     }
 
-    private static ItemInteractionResult hat(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
-        if(!(l.getBlockEntity(p) instanceof Stitching c)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    private static InteractionResult hat(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
+        if(!(l.getBlockEntity(p) instanceof Stitching c)) return InteractionResult.PASS;
         if(stack.isEmpty()) return cancel(l,p,s,c,player);
         if(!hot(l,p)) return hint(player,"heat");
         if(s.getValue(STEP)!=HAT_CRAFT) {
             if(!reaches(l,p,price(HAT_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(HAT_STATS,cheap(l,p))));
             c.helmet=stack.copyWithCount(1);
-            stack.consume(1,player);
+            Splash.spend(stack,1,player);
             c.setChanged();
             update(l,p,s,HAT_CRAFT);
             return progress(player,c);
@@ -397,16 +398,21 @@ public final class Kettle extends Block implements EntityBlock {
         if(cap==null && blocks+slime==0) return progress(player,c);
         boolean done=c.blocks+blocks==HAT_BLOCKS && c.slime+slime==HAT_SLIME && c.caps.size()+(cap==null?0:1)==HAT_CAPS;
         if(done && !reaches(l,p,price(HAT_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(HAT_STATS,cheap(l,p))));
-        stack.consume(cap!=null?1:blocks+slime,player);
+        Splash.spend(stack,cap!=null?1:blocks+slime,player);
         c.blocks+=blocks;
         c.slime+=slime;
         if(cap!=null) c.caps.add(cap);
         c.setChanged();
         if(done) {
             // Enchantments and a custom name survive. Wear and dye do not.
-            var result=c.helmet.transmuteCopy(HAT.get(),1);
+            var result=new ItemStack(HAT.get());
+            if(c.helmet.hasTag()) result.setTag(c.helmet.getTag().copy());
             result.setDamageValue(0);
-            result.remove(net.minecraft.core.component.DataComponents.DYED_COLOR);
+            var display=result.getTagElement("display");
+            if(display!=null) {
+                display.remove("color");
+                if(display.isEmpty()) result.removeTagKey("display");
+            }
             thrift(l,p,player,new ItemStack(Items.RED_MUSHROOM_BLOCK,HAT_BLOCKS),new ItemStack(Items.SLIME_BALL,HAT_SLIME));
             for(var k:c.caps) thrift(l,p,player,new ItemStack(k.cap()));
             return finish(l,p,s,c,player,result);
@@ -414,18 +420,18 @@ public final class Kettle extends Block implements EntityBlock {
         update(l,p,s,HAT_CRAFT);
         return progress(player,c);
     }
-    private static ItemInteractionResult progress(Player player,Stitching c) {
+    private static InteractionResult progress(Player player,Stitching c) {
         return hint(player,"hat.progress",c.blocks,HAT_BLOCKS,c.slime,HAT_SLIME,c.caps.size(),HAT_CAPS);
     }
 
-    private static ItemInteractionResult charm(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
-        if(!(l.getBlockEntity(p) instanceof Stitching c)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    private static InteractionResult charm(ServerLevel l,BlockPos p,BlockState s,ItemStack stack,Player player) {
+        if(!(l.getBlockEntity(p) instanceof Stitching c)) return InteractionResult.PASS;
         if(stack.isEmpty()) return cancel(l,p,s,c,player);
         if(!hot(l,p)) return hint(player,"heat");
         if(s.getValue(STEP)!=HAT_CHARM) {
             if(!reaches(l,p,price(CHARM_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(CHARM_STATS,cheap(l,p))));
             c.helmet=stack.copyWithCount(1);
-            stack.consume(1,player);
+            Splash.spend(stack,1,player);
             c.setChanged();
             update(l,p,s,HAT_CHARM);
             return hint(player,"hat.pick",CHARM_CAPS);
@@ -435,7 +441,7 @@ public final class Kettle extends Block implements EntityBlock {
                 || c.charm!=null && c.charm!=cap.kind) return wanted(player,c);
             if(cap.kind==Hat.kind(c.helmet)) return hint(player,"hat.same");
             int add=Math.min(CHARM_CAPS-c.count,stack.getCount());
-            stack.consume(add,player);
+            Splash.spend(stack,add,player);
             c.charm=cap.kind;
             c.count+=add;
             c.setChanged();
@@ -444,31 +450,31 @@ public final class Kettle extends Block implements EntityBlock {
         }
         if(!stack.is(c.charm.brew())) return wanted(player,c);
         if(!reaches(l,p,price(CHARM_STATS,cheap(l,p)))) return hint(player,"hat.weak",BrewStats.price(price(CHARM_STATS,cheap(l,p))));
-        stack.consume(1,player);
+        Splash.spend(stack,1,player);
         l.sendParticles(ParticleTypes.ENCHANT,p.getX()+.5,p.getY()+1,p.getZ()+.5,32,.4,.5,.4,.6);
         thrift(l,p,player,new ItemStack(c.charm.cap(),CHARM_CAPS),new ItemStack(c.charm.brew()));
         return finish(l,p,s,c,player,Hat.infuse(c.helmet,c.charm));
     }
-    private static ItemInteractionResult wanted(Player player,Stitching c) {
+    private static InteractionResult wanted(Player player,Stitching c) {
         if(c.charm==null) return hint(player,"hat.pick",CHARM_CAPS);
         if(c.count<CHARM_CAPS) return hint(player,"hat.more",c.charm.cap().getName(),c.count,CHARM_CAPS);
         return hint(player,"need",c.charm.brew().getDescription());
     }
 
-    private static ItemInteractionResult cancel(ServerLevel l,BlockPos p,BlockState s,Stitching c,Player player) {
+    private static InteractionResult cancel(ServerLevel l,BlockPos p,BlockState s,Stitching c,Player player) {
         c.refund(item->give(l,p,player,item));
         update(l,p,s,1);
         return hint(player,"cap");
     }
-    private static ItemInteractionResult finish(ServerLevel l,BlockPos p,BlockState s,Stitching c,Player player,ItemStack result) {
+    private static InteractionResult finish(ServerLevel l,BlockPos p,BlockState s,Stitching c,Player player,ItemStack result) {
         c.clear();
         update(l,p,s,0);
         give(l,p,player,result);
         return hint(player,"hat.done",result.getHoverName());
     }
 
-    private static ItemInteractionResult hint(Player player,String key,Object... args) {
+    private static InteractionResult hint(Player player,String key,Object... args) {
         if(player!=null) player.displayClientMessage(tr(key,args),true);
-        return ItemInteractionResult.CONSUME;
+        return InteractionResult.CONSUME;
     }
 }

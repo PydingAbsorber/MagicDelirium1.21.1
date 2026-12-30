@@ -5,8 +5,8 @@ import net.minecraft.core.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.*;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.items.*;
 
 /** Chests, barrels and modded storage beside a block. */
 public final class Stash {
@@ -14,8 +14,9 @@ public final class Stash {
 
     /** Machines and hoppers have fewer slots than any chest. */
     private static IItemHandler at(ServerLevel l,BlockPos p) {
-        if (!l.isLoaded(p) || !l.getBlockState(p).hasBlockEntity()) return null;
-        var store=l.getCapability(Capabilities.ItemHandler.BLOCK,p,null);
+        var chest=l.isLoaded(p)?l.getBlockEntity(p):null;
+        if (chest==null) return null;
+        var store=chest.getCapability(ForgeCapabilities.ITEM_HANDLER).orElse(null);
         return store!=null && store.getSlots()>=9?store:null;
     }
 

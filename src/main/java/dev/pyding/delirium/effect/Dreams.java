@@ -3,8 +3,6 @@ package dev.pyding.delirium.effect;
 import dev.pyding.delirium.item.Hat;
 import dev.pyding.delirium.mushroom.Kind;
 import java.util.List;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.*;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.*;
@@ -16,12 +14,12 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.player.*;
-import net.neoforged.neoforge.event.level.*;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.player.*;
+import net.minecraftforge.event.level.*;
+import net.minecraftforge.event.TickEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -29,32 +27,30 @@ import static dev.pyding.delirium.MagicDelirium.*;
 public final class Dreams {
     private static final String NEXT=ID+".nextDream", NIGHTMARE=ID+".nightmare";
     private static final int DAY=24000, LENGTH=12000;
-    public static final List<Holder<MobEffect>> SWEET=List.of(HARVEST,GOLDEN,LABOUR,FEAST);
+    public static final List<java.util.function.Supplier<MobEffect>> SWEET=List.of(HARVEST,GOLDEN,LABOUR,FEAST);
     private static final List<Item> TREASURE=List.of(Items.DIAMOND,Items.GOLDEN_APPLE,Items.NETHERITE_SCRAP,Items.TOTEM_OF_UNDYING,Items.HEART_OF_THE_SEA);
 
     public static void register(IEventBus bus) {
         bus.addListener(Dreams::allow);
-        bus.addListener(Dreams::stay);
         bus.addListener(Dreams::morning);
-        bus.addListener(Dreams::blocks);
+        bus.addListener(Dreams::dig);
         bus.addListener(Dreams::loot);
         bus.addListener((PlayerSpawnPhantomsEvent e) -> {
-            if (Hat.worn(e.getEntity())==Kind.DOZE) e.setResult(PlayerSpawnPhantomsEvent.Result.DENY);
+            if (Hat.worn(e.getEntity())==Kind.DOZE) e.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         });
-        bus.addListener((PlayerTickEvent.Pre e) -> {
-            var p=e.getEntity();
-            if (!p.level().isClientSide && p.hasEffect(FEAST)) p.getFoodData().setExhaustion(0);
+        bus.addListener((TickEvent.PlayerTickEvent e) -> {
+            var p=e.player;
+            if (e.phase==TickEvent.Phase.START && !p.level().isClientSide && p.hasEffect(FEAST.get())) p.getFoodData().setExhaustion(0);
         });
     }
 
-    private static void allow(CanPlayerSleepEvent event) {
-        var problem=event.getProblem();
-        if ((problem==Player.BedSleepingProblem.NOT_POSSIBLE_NOW || problem==Player.BedSleepingProblem.NOT_SAFE)
-            && Hat.worn(event.getEntity())==Kind.DOZE) event.setProblem(null);
+    /** Covers both lying down and staying in bed. QuietNightMixin deals with monsters nearby. */
+    private static void allow(SleepingTimeCheckEvent event) {
+        if (Hat.worn(event.getEntity())==Kind.DOZE) event.setResult(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
     }
-    private static void stay(CanContinueSleepingEvent event) {
-        if (event.getProblem()==Player.BedSleepingProblem.NOT_POSSIBLE_NOW && event.getEntity() instanceof Player p
-            && Hat.worn(p)==Kind.DOZE) event.setContinueSleeping(true);
+
+    private static void dig(PlayerEvent.BreakSpeed event) {
+        if (event.getEntity().hasEffect(LABOUR.get())) event.setNewSpeed(event.getNewSpeed()*1.3f);
     }
 
     private static void morning(SleepFinishedTimeEvent event) {
@@ -69,8 +65,8 @@ public final class Dreams {
         data.putLong(NEXT,l.getGameTime()+DAY);
         if (roll>=36 && l.getDifficulty()!=Difficulty.PEACEFUL && nightmare(l,p)) return;
         int pick=roll%SWEET.size();
-        for (var old:SWEET) p.removeEffect(old);
-        p.addEffect(new MobEffectInstance(SWEET.get(pick),LENGTH));
+        for (var old:SWEET) p.removeEffect(old.get());
+        p.addEffect(new MobEffectInstance(SWEET.get(pick).get(),LENGTH));
         if (SWEET.get(pick)==FEAST) {
             p.getFoodData().setFoodLevel(20);
             p.getFoodData().setSaturation(20);
@@ -111,30 +107,26 @@ public final class Dreams {
 
     /** The tool as the golden dream sees it, or null when the dream does not matter here. */
     static ItemStack lucky(Player p,BlockState state,ItemStack tool) {
-        if (!p.hasEffect(GOLDEN) || !state.is(Tags.Blocks.ORES) || !(p.level() instanceof ServerLevel l)) return null;
-        var enchantments=l.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        if (tool.getEnchantmentLevel(enchantments.getOrThrow(Enchantments.SILK_TOUCH))>0) return null;
-        var fortune=enchantments.getOrThrow(Enchantments.FORTUNE);
+        if (!p.hasEffect(GOLDEN.get()) || !state.is(Tags.Blocks.ORES) || p.level().isClientSide) return null;
+        if (tool.getEnchantmentLevel(Enchantments.SILK_TOUCH)>0) return null;
         var copy=tool.copy();
-        copy.enchant(fortune,tool.getEnchantmentLevel(fortune)+1);
+        var enchantments=EnchantmentHelper.getEnchantments(copy);
+        enchantments.put(Enchantments.BLOCK_FORTUNE,tool.getEnchantmentLevel(Enchantments.BLOCK_FORTUNE)+1);
+        EnchantmentHelper.setEnchantments(enchantments,copy);
         return copy;
     }
 
-    private static void blocks(BlockDropsEvent event) {
-        if (!(event.getBreaker() instanceof Player p)) return;
-        var l=event.getLevel();
-        var state=event.getState();
-        var at=event.getPos();
-        if (p.hasEffect(HARVEST) && ripe(state))
-            for (var item:List.copyOf(event.getDrops())) event.getDrops().add(spawn(l,at,item.getItem().copy()));
-        var tool=lucky(p,state,event.getTool());
-        if (tool==null || event.getDrops().isEmpty()) return;
-        event.getDrops().clear();
-        for (var stack:Block.getDrops(state,l,at,event.getBlockEntity(),p,tool)) event.getDrops().add(spawn(l,at,stack));
-    }
-    private static ItemEntity spawn(ServerLevel l,net.minecraft.core.BlockPos p,ItemStack stack) {
-        var item=new ItemEntity(l,p.getX()+.5,p.getY()+.4,p.getZ()+.5,stack);
-        item.setDefaultPickUpDelay();
-        return item;
+    /** What a dreamer digs up, or null when no dream matters here. */
+    public static List<ItemStack> harvest(ServerLevel l,net.minecraft.core.BlockPos at,BlockState state,
+                                          net.minecraft.world.level.block.entity.BlockEntity contents,Player p,ItemStack tool) {
+        boolean twice=p.hasEffect(HARVEST.get()) && ripe(state);
+        var lucky=lucky(p,state,tool);
+        if (!twice && lucky==null) return null;
+        var drops=new java.util.ArrayList<ItemStack>();
+        for (var stack:Block.getDrops(state,l,at,contents,p,lucky==null?tool:lucky)) {
+            drops.add(stack);
+            if (twice) drops.add(stack.copy());
+        }
+        return drops;
     }
 }

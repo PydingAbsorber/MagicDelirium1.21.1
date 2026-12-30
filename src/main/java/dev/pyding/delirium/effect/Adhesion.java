@@ -13,7 +13,7 @@ public final class Adhesion {
     public static boolean flies(LivingEntity e) {
         return e instanceof FlyingMob || e instanceof net.minecraft.world.entity.animal.FlyingAnimal
             || e instanceof Blaze || e instanceof Bat || e instanceof Mob m && m.getNavigation() instanceof FlyingPathNavigation
-            || e instanceof net.minecraft.world.entity.monster.Vex || e instanceof net.minecraft.world.entity.monster.breeze.Breeze
+            || e instanceof net.minecraft.world.entity.monster.Vex
             || e instanceof net.minecraft.world.entity.boss.wither.WitherBoss || e instanceof net.minecraft.world.entity.monster.Phantom
             || e.isFallFlying() || e instanceof Player p && p.getAbilities().flying;
     }

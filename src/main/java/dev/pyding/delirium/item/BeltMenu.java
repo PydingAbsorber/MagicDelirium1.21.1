@@ -21,7 +21,10 @@ public final class BeltMenu extends AbstractContainerMenu {
         if (!belt.isEmpty()) {
             var items=Belt.read(belt);
             for (int i=0;i<Belt.SIZE;i++) storage.setItem(i,items.get(i));
-            storage.addListener(c->Belt.save(belt,storage.getItems()));
+            storage.addListener(c->{
+                for (int i=0;i<Belt.SIZE;i++) items.set(i,c.getItem(i));
+                Belt.save(belt,items);
+            });
         }
         for (int i=0;i<Belt.SIZE;i++) addSlot(new Slot(storage,i,17+i*18,20) {
             @Override public boolean mayPlace(ItemStack stack) { return stack.getItem() instanceof Elixir; }

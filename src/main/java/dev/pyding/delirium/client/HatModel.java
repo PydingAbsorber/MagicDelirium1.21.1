@@ -11,12 +11,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.*;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.extensions.common.*;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.client.extensions.common.*;
+import net.minecraftforge.client.model.data.ModelData;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -24,7 +24,7 @@ import static dev.pyding.delirium.MagicDelirium.*;
  * The worn hat is its own item model, placed by display.head like a block on a head.
  * Hat.getArmorTexture hands over the block atlas, because the quads already carry atlas coordinates.
  */
-@EventBusSubscriber(modid=ID,value=Dist.CLIENT)
+@EventBusSubscriber(bus=EventBusSubscriber.Bus.MOD,modid=ID,value=Dist.CLIENT)
 public final class HatModel extends HumanoidModel<LivingEntity> {
     private static HatModel model;
     private final RandomSource random=RandomSource.create();
@@ -32,7 +32,7 @@ public final class HatModel extends HumanoidModel<LivingEntity> {
 
     private HatModel() { super(LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE,0),64,64).bakeRoot()); }
 
-    @Override public void renderToBuffer(PoseStack pose,VertexConsumer out,int light,int overlay,int color) {
+    @Override public void renderToBuffer(PoseStack pose,VertexConsumer out,int light,int overlay,float r,float g,float b,float a) {
         var item=Minecraft.getInstance().getItemRenderer().getModel(stack,null,null,0);
         pose.pushPose();
         if (young) {
@@ -48,7 +48,6 @@ public final class HatModel extends HumanoidModel<LivingEntity> {
         // The inventory icon is flat, so the model picks its own part for the head.
         item=item.applyTransform(ItemDisplayContext.HEAD,pose,false);
         pose.translate(-.5f,-.5f,-.5f);
-        float a=(color>>>24)/255f, r=(color>>16&255)/255f, g=(color>>8&255)/255f, b=(color&255)/255f;
         for (int i=0;i<=6;i++) {
             random.setSeed(42);
             for (var quad:item.getQuads(null,i==6?null:Direction.from3DDataValue(i),random,ModelData.EMPTY,null))
@@ -57,18 +56,16 @@ public final class HatModel extends HumanoidModel<LivingEntity> {
         pose.popPose();
     }
 
-    @SubscribeEvent public static void extensions(RegisterClientExtensionsEvent event) {
-        event.registerItem(new IClientItemExtensions() {
-            @Override public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity,ItemStack stack,
-                                                                    EquipmentSlot slot,HumanoidModel<?> original) {
-                if (slot!=EquipmentSlot.HEAD) return original;
-                if (model==null) model=new HatModel();
-                // Armour is drawn right after this call.
-                model.stack=stack;
-                return model;
-            }
-        },HAT.get());
-    }
+    public static final IClientItemExtensions EXTENSION=new IClientItemExtensions() {
+        @Override public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity,ItemStack stack,
+                                                                EquipmentSlot slot,HumanoidModel<?> original) {
+            if (slot!=EquipmentSlot.HEAD) return original;
+            if (model==null) model=new HatModel();
+            // Armour is drawn right after this call.
+            model.stack=stack;
+            return model;
+        }
+    };
 
     @SubscribeEvent public static void property(FMLClientSetupEvent event) {
         event.enqueueWork(() -> ItemProperties.register(HAT.get(),id("charm"),(stack,level,entity,seed) -> {

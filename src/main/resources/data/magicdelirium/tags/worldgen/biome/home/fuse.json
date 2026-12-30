@@ -1,99 +1,32 @@
 {
   "values": [
-    "#c:is_cave",
+    "minecraft:lush_caves",
     "minecraft:dripstone_caves",
+    "minecraft:deep_dark",
+    "#forge:is_cave",
     "#magicdelirium:fungal",
-    {
-      "id": "biomesoplenty:spider_nest",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/andesite_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/crystal_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/deep_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/desert_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/diorite_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/granite_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/mantle_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/thermal_caves",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/tuff_caves",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:redstone_caves",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:redstone_abyss",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:scorching_caves",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:prismachasm",
-      "required": false
-    },
-    {
-      "id": "twilightforest:underground",
-      "required": false
-    },
-    {
-      "id": "twilightforest:highlands_underground",
-      "required": false
-    },
-    {
-      "id": "undergarden:depths",
-      "required": false
-    },
-    {
-      "id": "undergarden:infected_depths",
-      "required": false
-    },
-    {
-      "id": "yungscavebiomes:lost_caves",
-      "required": false
-    },
-    {
-      "id": "alexscaves:magnetic_caves",
-      "required": false
-    },
-    {
-      "id": "spectrum:deep_dripstone_caves",
-      "required": false
-    },
-    {
-      "id": "ars_elemental:flashing_forest",
-      "required": false
-    },
-    {
-      "id": "quark:glimmering_weald",
-      "required": false
-    }
+    {"id": "biomesoplenty:spider_nest", "required": false},
+    {"id": "terralith:cave/andesite_caves", "required": false},
+    {"id": "terralith:cave/crystal_caves", "required": false},
+    {"id": "terralith:cave/deep_caves", "required": false},
+    {"id": "terralith:cave/desert_caves", "required": false},
+    {"id": "terralith:cave/diorite_caves", "required": false},
+    {"id": "terralith:cave/granite_caves", "required": false},
+    {"id": "terralith:cave/mantle_caves", "required": false},
+    {"id": "terralith:cave/thermal_caves", "required": false},
+    {"id": "terralith:cave/tuff_caves", "required": false},
+    {"id": "regions_unexplored:redstone_caves", "required": false},
+    {"id": "regions_unexplored:redstone_abyss", "required": false},
+    {"id": "regions_unexplored:scorching_caves", "required": false},
+    {"id": "regions_unexplored:prismachasm", "required": false},
+    {"id": "twilightforest:underground", "required": false},
+    {"id": "twilightforest:highlands_underground", "required": false},
+    {"id": "undergarden:depths", "required": false},
+    {"id": "undergarden:infected_depths", "required": false},
+    {"id": "yungscavebiomes:lost_caves", "required": false},
+    {"id": "alexscaves:magnetic_caves", "required": false},
+    {"id": "spectrum:deep_dripstone_caves", "required": false},
+    {"id": "ars_elemental:flashing_forest", "required": false},
+    {"id": "quark:glimmering_weald", "required": false}
   ]
 }

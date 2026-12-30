@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.*;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.BlockEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -53,7 +53,7 @@ public final class Thicket {
         Slumber.hit(e);
         if (!e.hurt(l.damageSources().cactus(),damage)) return;
         if (l.getBlockEntity(p) instanceof Mycelium root) root.fx(l,Kind.PRICKLE,l.getGameTime());
-        Mycelium.effect(e,NEEDLES,240,0);
+        Mycelium.effect(e,NEEDLES.get(),240,0);
         Venom.add(e,CHARGES);
         if (l.getBlockEntity(p) instanceof Mycelium root && !root.infusion.isEmpty() && l.random.nextInt(100)<(root.boosted()?25:10))
             Spores.dose(l,p.getCenter(),null,root.infusion,e);
@@ -61,7 +61,8 @@ public final class Thicket {
         for (int i=0;i<ARMOR.length;i++) {
             if (before[i]==0) continue;
             var stack=e.getItemBySlot(ARMOR[i]);
-            if (!stack.isEmpty()) stack.hurtAndBreak(32,e,ARMOR[i]);
+            var slot=ARMOR[i];
+            if (!stack.isEmpty()) stack.hurtAndBreak(32,e,owner -> owner.broadcastBreakEvent(slot));
             if (stack.isEmpty()) best=Math.max(best,before[i]);
         }
         if (best>0 && l.random.nextFloat()<Math.min(.95f,best/600f)) Habitat.grow(l,p,Kind.PRICKLE);
@@ -101,7 +102,7 @@ public final class Thicket {
             mob.getNavigation().moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,1.2);
             if (mob.distanceToSqr(p.getCenter())<4) {
                 mob.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                if (++root.hits>=3 && net.neoforged.neoforge.event.EventHooks.canEntityGrief(l,mob)) {
+                if (++root.hits>=3 && net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(l,mob)) {
                     l.destroyBlock(p,true,mob);
                     return true;
                 }
@@ -124,10 +125,10 @@ public final class Thicket {
     static void shake(ServerLevel l,BlockPos p,Mob mob,Mycelium root) {
         var data=mob.getPersistentData();
         if (data.getBoolean(SHAKEN) || dev.pyding.delirium.effect.Allies.is(mob) || mob.isBaby()
-            || mob.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)
+            || mob.getType().is(net.minecraftforge.common.Tags.EntityTypes.BOSSES)
             || !l.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBLOOT)) return;
         data.putBoolean(SHAKEN,true);
-        var table=l.getServer().reloadableRegistries().getLootTable(mob.getLootTable());
+        var table=l.getServer().getLootData().getLootTable(mob.getLootTable());
         var params=new LootParams.Builder(l).withParameter(LootContextParams.THIS_ENTITY,mob)
             .withParameter(LootContextParams.ORIGIN,mob.position())
             .withParameter(LootContextParams.DAMAGE_SOURCE,l.damageSources().magic()).create(LootContextParamSets.ENTITY);

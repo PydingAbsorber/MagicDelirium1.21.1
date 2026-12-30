@@ -10,7 +10,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -37,13 +36,13 @@ public final class TrailScreen extends Screen {
         rows=new ArrayList<>(packet.rows());
         rows.sort(Comparator.comparing((Paths.Row r) -> !r.star()).thenComparing(r -> r.at().dimension()!=level.dimension())
             .thenComparingDouble(r -> r.at().pos().distSqr(packet.here())));
-        scroll=Math.clamp(scroll,0,Math.max(0,rows.size()-visible));
+        scroll=net.minecraft.util.Mth.clamp(scroll,0,Math.max(0,rows.size()-visible));
     }
     @Override protected void init() {
-        visible=Math.clamp((height-HEAD-34)/ROW,2,7);
+        visible=net.minecraft.util.Mth.clamp((height-HEAD-34)/ROW,2,7);
         x=(width-W)/2;
         y=(height-HEAD-visible*ROW-20)/2;
-        scroll=Math.clamp(scroll,0,Math.max(0,rows.size()-visible));
+        scroll=net.minecraft.util.Mth.clamp(scroll,0,Math.max(0,rows.size()-visible));
         stop();
     }
     @Override public boolean isPauseScreen() { return false; }
@@ -71,7 +70,7 @@ public final class TrailScreen extends Screen {
     }
 
     @Override public void render(GuiGraphics g,int mx,int my,float delta) {
-        renderBackground(g,mx,my,delta);
+        renderBackground(g);
         int h=HEAD+visible*ROW+20;
         g.fill(x-4,y-4,x+W+4,y+h+4,0xff3a2038);
         g.fill(x-3,y-3,x+W+3,y+h+3,0xff9b643a);
@@ -116,7 +115,7 @@ public final class TrailScreen extends Screen {
         if (tip!=null) g.renderTooltip(font,tip,mx,my);
     }
 
-    private void send(Paths.Row r,int what,String text) { PacketDistributor.sendToServer(new Paths.Act(data.here(),r.at(),what,text)); }
+    private void send(Paths.Row r,int what,String text) { dev.pyding.delirium.network.Packets.CHANNEL.sendToServer(new Paths.Act(data.here(),r.at(),what,text)); }
     private void stop() { editing=null; box=null; setFocused(null); }
     private void edit(Paths.Row r,int top) {
         editing=r.at();
@@ -150,8 +149,8 @@ public final class TrailScreen extends Screen {
         }
         return super.mouseClicked(mx,my,button);
     }
-    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
-        if (box==null) scroll=Math.clamp(scroll-(int)Math.signum(vertical),0,Math.max(0,rows.size()-visible));
+    @Override public boolean mouseScrolled(double mx,double my,double vertical) {
+        if (box==null) scroll=net.minecraft.util.Mth.clamp(scroll-(int)Math.signum(vertical),0,Math.max(0,rows.size()-visible));
         return true;
     }
     @Override public boolean keyPressed(int key,int scan,int mods) {

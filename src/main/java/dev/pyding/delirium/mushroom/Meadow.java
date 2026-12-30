@@ -9,7 +9,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
 
 /** The quiet meadow around an enhanced sleeping mushroom. */
 public final class Meadow {
@@ -58,7 +58,7 @@ public final class Meadow {
         long now=l.getGameTime();
         for (var spot:spots.entrySet()) if (spot.getValue()>=now-3*PULSE
             && spot.getKey().distToCenterSqr(event.getX(),event.getY(),event.getZ())<=QUIET*QUIET) {
-            event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
+            event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
             return;
         }
     }

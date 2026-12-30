@@ -10,10 +10,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.*;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.*;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.*;
 import org.joml.*;
 
 import static dev.pyding.delirium.MagicDelirium.*;
@@ -77,8 +77,9 @@ public final class Dialogue {
     }
 
     @SubscribeEvent public static void camera(RenderLevelStageEvent event) {
-        if (!lines.isEmpty() && event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL)
-            view.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
+        // Forge 1.20.1 passes the projection stack as the pose stack at AFTER_LEVEL.
+        if (!lines.isEmpty() && event.getStage()==RenderLevelStageEvent.Stage.AFTER_ENTITIES)
+            view.set(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose());
     }
 
     @SubscribeEvent public static void draw(RenderGuiEvent.Post event) {
@@ -116,7 +117,7 @@ public final class Dialogue {
             int content=HEAD+FOOT-1+10*text.size(),h=fit(content);
             // A minimized window is only a few pixels wide.
             if (width+2*MARGIN>g.guiWidth()) return;
-            int x=Math.clamp(cx-width/2,MARGIN,g.guiWidth()-width-MARGIN);
+            int x=net.minecraft.util.Mth.clamp(cx-width/2,MARGIN,g.guiWidth()-width-MARGIN);
             int y=cy-h-POINT;
             if (line.command()) y=Math.max(CREST+1,y);
             for (int[] r:occupied) {
@@ -134,7 +135,7 @@ public final class Dialogue {
             occupied.add(new int[]{x-MARGIN,y-CREST,x+width+MARGIN,y+h+POINT});
             g.pose().pushPose();
             g.pose().translate(x==cx-width/2?line.x-cx:0,line.y-cy,0);
-            bubble(g,x,y,width,h,Math.clamp(cx,x+15,x+width-16),kind);
+            bubble(g,x,y,width,h,net.minecraft.util.Mth.clamp(cx,x+15,x+width-16),kind);
             int row=y+HEAD+(h-content)/2;
             for (var part:text) {
                 g.drawString(mc.font,part,x+(width-mc.font.width(part)+1)/2,row,ink(kind),false);
@@ -154,12 +155,26 @@ public final class Dialogue {
 
     private static void bubble(GuiGraphics g,int x,int y,int w,int h,int tip,Kind kind) {
         var frame="bubble/"+kind.id();
-        g.blitSprite(id(frame),x-MARGIN,y-MARGIN,w+2*MARGIN,h+2*MARGIN);
-        g.blitSprite(id(frame+"_tail"),tip-7,y+h-5,15,13);
+        slices(g,sprite(frame),x-MARGIN,y-MARGIN,w+2*MARGIN,h+2*MARGIN,64,64,20);
+        g.blit(sprite(frame+"_tail"),tip-7,y+h-5,0,0,15,13,15,13);
         var font=Minecraft.getInstance().font;
         var name=kind.cap().getName();
-        g.blitSprite(id(frame+"_name"),x+6,y-7,font.width(name)+11,13);
+        slices(g,sprite(frame+"_name"),x+6,y-7,font.width(name)+11,13,32,13,5);
         g.drawString(font,name,x+12,y-4,title(kind),false);
+    }
+
+    private static net.minecraft.resources.ResourceLocation sprite(String name) { return id("textures/gui/sprites/"+name+".png"); }
+
+    /** Corners stay as they are, edges and the middle repeat. The game itself learned this only in 1.20.2. */
+    private static void slices(GuiGraphics g,net.minecraft.resources.ResourceLocation texture,int x,int y,int w,int h,int tw,int th,int border) {
+        int bx=Math.min(border,w/2), by=Math.min(border,h/2);
+        int[] left={0,bx,w-bx,w}, top={0,by,h-by,h}, u={0,bx,tw-bx,tw}, v={0,by,th-by,th};
+        for (int i=0;i<3;i++) for (int j=0;j<3;j++) {
+            int sw=u[i+1]-u[i], sh=v[j+1]-v[j];
+            if (sw<=0 || sh<=0) continue;
+            for (int dx=left[i];dx<left[i+1];dx+=sw) for (int dy=top[j];dy<top[j+1];dy+=sh)
+                g.blit(texture,x+dx,y+dy,u[i],v[j],Math.min(sw,left[i+1]-dx),Math.min(sh,top[j+1]-dy),tw,th);
+        }
     }
 
     private static int title(Kind kind) {

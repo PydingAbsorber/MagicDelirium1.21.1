@@ -1,61 +1,20 @@
 {
   "values": [
-    "#c:is_mushroom",
-    {
-      "id": "biomesoplenty:fungal_jungle",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/fungal_caves",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:bioshroom_caves",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:fungal_fen",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:mycotoxic_undergrowth",
-      "required": false
-    },
-    {
-      "id": "twilightforest:mushroom_forest",
-      "required": false
-    },
-    {
-      "id": "twilightforest:dense_mushroom_forest",
-      "required": false
-    },
-    {
-      "id": "undergarden:puff_mushroom_forest",
-      "required": false
-    },
-    {
-      "id": "betternether:nether_mushroom_forest",
-      "required": false
-    },
-    {
-      "id": "betternether:nether_mushroom_forest_edge",
-      "required": false
-    },
-    {
-      "id": "betternether:old_fungiwoods",
-      "required": false
-    },
-    {
-      "id": "betterend:foggy_mushroomland",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:lucent_mycelium_isle",
-      "required": false
-    },
-    {
-      "id": "spectrum:noxshroom_forest",
-      "required": false
-    }
+    "minecraft:mushroom_fields",
+    "#forge:is_mushroom",
+    {"id": "biomesoplenty:fungal_jungle", "required": false},
+    {"id": "terralith:cave/fungal_caves", "required": false},
+    {"id": "regions_unexplored:bioshroom_caves", "required": false},
+    {"id": "regions_unexplored:fungal_fen", "required": false},
+    {"id": "regions_unexplored:mycotoxic_undergrowth", "required": false},
+    {"id": "twilightforest:mushroom_forest", "required": false},
+    {"id": "twilightforest:dense_mushroom_forest", "required": false},
+    {"id": "undergarden:puff_mushroom_forest", "required": false},
+    {"id": "betternether:nether_mushroom_forest", "required": false},
+    {"id": "betternether:nether_mushroom_forest_edge", "required": false},
+    {"id": "betternether:old_fungiwoods", "required": false},
+    {"id": "betterend:foggy_mushroomland", "required": false},
+    {"id": "eternal_starlight:lucent_mycelium_isle", "required": false},
+    {"id": "spectrum:noxshroom_forest", "required": false}
   ]
 }

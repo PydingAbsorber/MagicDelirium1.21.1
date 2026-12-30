@@ -12,7 +12,6 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.*;
-import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** A thorny vine between two enhanced mushrooms. Both ends know it, the one with the lesser position runs it. */
 final class Bramble {
@@ -53,7 +52,7 @@ final class Bramble {
         return s.is(Kind.PRICKLE.cap()) && s.getValue(Cap.AGE)==2 && !s.getValue(BlockStateProperties.WATERLOGGED) && !m.asleep(l) && m.boosted();
     }
     private static boolean clear(ServerLevel l,BlockPos a,BlockPos b) {
-        return l.clip(new ClipContext(a.getCenter(),b.getCenter(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,CollisionContext.empty())).getType()==HitResult.Type.MISS;
+        return l.clip(new ClipContext(a.getCenter(),b.getCenter(),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,null)).getType()==HitResult.Type.MISS;
     }
 
     private static void link(ServerLevel l,Mycelium root) {

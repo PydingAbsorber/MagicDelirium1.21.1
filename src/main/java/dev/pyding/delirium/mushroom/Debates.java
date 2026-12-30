@@ -38,9 +38,14 @@ final class Debates {
         queue.put(p,now);
         if (lane.until>now) return false;
         // Requests are refreshed every 40 ticks while a player is nearby.
-        while (now-queue.firstEntry().getValue()>60) queue.pollFirstEntry();
-        if (!queue.firstEntry().getKey().equals(p) || busy(p,now)) return false;
-        queue.pollFirstEntry();
+        var turns=queue.entrySet().iterator();
+        var first=turns.next();
+        while (now-first.getValue()>60) {
+            turns.remove();
+            first=turns.next();
+        }
+        if (!first.getKey().equals(p) || busy(p,now)) return false;
+        turns.remove();
         return true;
     }
 

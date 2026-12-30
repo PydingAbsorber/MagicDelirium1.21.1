@@ -1,9 +1,7 @@
 package dev.pyding.delirium.brewing;
 
 import dev.pyding.delirium.mushroom.Cap;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.BlockItemStateProperties;
 import static dev.pyding.delirium.brewing.MushroomField.Weather.*;
 import static net.minecraft.world.item.Items.*;
 
@@ -29,9 +27,7 @@ public enum Infusion {
 
     public ItemStack apply(ItemStack mushroom) {
         var result=mushroom.copyWithCount(1);
-        var state=result.getOrDefault(DataComponents.BLOCK_STATE,BlockItemStateProperties.EMPTY);
-        result.set(DataComponents.BLOCK_STATE,state.with(Cap.SKY,weather.ordinal()));
-        result.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        result.getOrCreateTagElement("BlockStateTag").putString(Cap.SKY.getName(),Integer.toString(weather.ordinal()));
         return result;
     }
 }

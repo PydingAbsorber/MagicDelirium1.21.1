@@ -45,7 +45,7 @@ final class Electrode {
         boolean asks=text.contains("?") || text.contains("？"), shouts=text.contains("!") || text.contains("！");
         // Chinese and Japanese say as much with fewer signs.
         int length=text.codePoints().map(c -> c>0x2e80?3:1).sum();
-        double talk=Math.clamp(.9+length*.042,1.3,3.1);
+        double talk=net.minecraft.util.Mth.clamp(.9+length*.042,1.3,3.1);
         var out=new double[(int)((talk+.75)*RATE)];
         double signal=0, at=0;
         while (at<talk) {
@@ -57,7 +57,7 @@ final class Electrode {
             if (last) signal=asks?5:0;
             else if (asks && left<talk*.3) signal=Math.max(signal,2)+1;
             if (last || at==0 || r.nextInt(7)!=0) {
-                int degree=Math.clamp(Math.round(signal),-4,8);
+                int degree=net.minecraft.util.Mth.clamp((int)Math.round(signal),-4,8);
                 double note=v.root+12*Math.floorDiv(degree,SCALE.length)+SCALE[Math.floorMod(degree,SCALE.length)];
                 if (kind==Kind.HICCUP && r.nextInt(4)==0) note+=12;
                 strike(out,v,r,at,note,.7+.3*r.nextDouble());

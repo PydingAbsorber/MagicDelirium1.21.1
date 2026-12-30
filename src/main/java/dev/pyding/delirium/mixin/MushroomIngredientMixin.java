@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class MushroomIngredientMixin {
     @Inject(method="getItems",at=@At("RETURN"),cancellable=true)
     private void magicdelirium$alternatives(CallbackInfoReturnable<Collection<ItemStack>> result) {
-        var stack=((Ingredient.ItemValue)(Object)this).item();
+        var stack=result.getReturnValue().iterator().next();
         if (!stack.is(Items.BROWN_MUSHROOM) && !stack.is(Items.RED_MUSHROOM)) return;
         var choices=new ArrayList<>(result.getReturnValue());
         for (var kind:Kind.values()) choices.add(new ItemStack(kind.cap()));

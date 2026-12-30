@@ -173,7 +173,7 @@
   "fuse_under": {
     "sounds": [
       {
-        "name": "minecraft:item/mace/smash_ground_heavy",
+        "name": "minecraft:damage/fallbig",
         "volume": 0.8,
         "pitch": 0.7
       }
@@ -192,17 +192,32 @@
   "brew_fuse_under": {
     "sounds": [
       {
-        "name": "minecraft:entity/wind_charge/wind_burst1",
+        "name": "minecraft:mob/enderdragon/wings1",
         "volume": 0.8,
         "pitch": 0.8
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst2",
+        "name": "minecraft:mob/enderdragon/wings2",
         "volume": 0.8,
         "pitch": 0.8
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst3",
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.8,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.8,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.8,
+        "pitch": 0.8
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
         "volume": 0.8,
         "pitch": 0.8
       }
@@ -285,17 +300,32 @@
     "subtitle": "md.subtitle.puff",
     "sounds": [
       {
-        "name": "minecraft:entity/wind_charge/wind_burst1",
+        "name": "minecraft:mob/enderdragon/wings1",
         "volume": 0.6,
         "pitch": 1.2
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst2",
+        "name": "minecraft:mob/enderdragon/wings2",
         "volume": 0.6,
         "pitch": 1.2
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst3",
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.6,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.6,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.6,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
         "volume": 0.6,
         "pitch": 1.2
       }
@@ -304,12 +334,22 @@
   "puff_under": {
     "sounds": [
       {
-        "name": "minecraft:mob/breeze/jump1",
+        "name": "minecraft:mob/phantom/swoop1",
         "volume": 0.4,
         "pitch": 1.2
       },
       {
-        "name": "minecraft:mob/breeze/jump2",
+        "name": "minecraft:mob/phantom/swoop2",
+        "volume": 0.4,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/phantom/swoop3",
+        "volume": 0.4,
+        "pitch": 1.2
+      },
+      {
+        "name": "minecraft:mob/phantom/swoop4",
         "volume": 0.4,
         "pitch": 1.2
       }
@@ -319,12 +359,22 @@
     "subtitle": "md.subtitle.brew",
     "sounds": [
       {
-        "name": "minecraft:mob/breeze/jump1",
+        "name": "minecraft:mob/phantom/swoop1",
         "volume": 0.9,
         "pitch": 0.9
       },
       {
-        "name": "minecraft:mob/breeze/jump2",
+        "name": "minecraft:mob/phantom/swoop2",
+        "volume": 0.9,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/phantom/swoop3",
+        "volume": 0.9,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/phantom/swoop4",
         "volume": 0.9,
         "pitch": 0.9
       }
@@ -333,17 +383,32 @@
   "brew_puff_under": {
     "sounds": [
       {
-        "name": "minecraft:entity/wind_charge/wind_burst1",
+        "name": "minecraft:mob/enderdragon/wings1",
         "volume": 0.7,
         "pitch": 0.9
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst2",
+        "name": "minecraft:mob/enderdragon/wings2",
         "volume": 0.7,
         "pitch": 0.9
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst3",
+        "name": "minecraft:mob/enderdragon/wings3",
+        "volume": 0.7,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings4",
+        "volume": 0.7,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings5",
+        "volume": 0.7,
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:mob/enderdragon/wings6",
         "volume": 0.7,
         "pitch": 0.9
       }

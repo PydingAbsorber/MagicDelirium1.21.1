@@ -1,170 +1,49 @@
 {
   "values": [
-    "#c:is_swamp",
+    "minecraft:swamp",
+    "minecraft:mangrove_swamp",
+    "#forge:is_swamp",
     "#magicdelirium:fungal",
-    {
-      "id": "biomesoplenty:bayou",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:bog",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:marsh",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:muskeg",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:wetland",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:floodplain",
-      "required": false
-    },
-    {
-      "id": "terralith:orchid_swamp",
-      "required": false
-    },
-    {
-      "id": "terralith:ice_marsh",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:bayou",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:old_growth_bayou",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:fen",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:marsh",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:ancient_delta",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:marsh",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:bamboo_wetlands",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:bayou",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:cypress_swamplands",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:cypress_wetlands",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:white_mangrove_marshes",
-      "required": false
-    },
-    {
-      "id": "environmental:marsh",
-      "required": false
-    },
-    {
-      "id": "goodending:marshy_swamp",
-      "required": false
-    },
-    {
-      "id": "twilightforest:swamp",
-      "required": false
-    },
-    {
-      "id": "twilightforest:fire_swamp",
-      "required": false
-    },
-    {
-      "id": "undergarden:blood_mushroom_bog",
-      "required": false
-    },
-    {
-      "id": "undergarden:indigo_mushroom_bog",
-      "required": false
-    },
-    {
-      "id": "undergarden:ink_mushroom_bog",
-      "required": false
-    },
-    {
-      "id": "undergarden:veil_mushroom_bog",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:dark_swamp",
-      "required": false
-    },
-    {
-      "id": "betternether:nether_swampland",
-      "required": false
-    },
-    {
-      "id": "betternether:nether_swampland_terraces",
-      "required": false
-    },
-    {
-      "id": "betternether:old_swampland",
-      "required": false
-    },
-    {
-      "id": "betterend:megalake",
-      "required": false
-    },
-    {
-      "id": "betterend:megalake_grove",
-      "required": false
-    },
-    {
-      "id": "deep_aether:yagroot_swamp",
-      "required": false
-    },
-    {
-      "id": "tropicraft:mangroves",
-      "required": false
-    },
-    {
-      "id": "tropicraft:overgrown_mangroves",
-      "required": false
-    },
-    {
-      "id": "incendium:toxic_heap",
-      "required": false
-    },
-    {
-      "id": "netherexp:exhaust_mire",
-      "required": false
-    },
-    {
-      "id": "alexscaves:toxic_caves",
-      "required": false
-    },
-    {
-      "id": "spectrum:dragonrot_swamp",
-      "required": false
-    },
-    {
-      "id": "the_bumblezone:sugar_water_floor",
-      "required": false
-    }
+    {"id": "biomesoplenty:bayou", "required": false},
+    {"id": "biomesoplenty:bog", "required": false},
+    {"id": "biomesoplenty:marsh", "required": false},
+    {"id": "biomesoplenty:muskeg", "required": false},
+    {"id": "biomesoplenty:wetland", "required": false},
+    {"id": "biomesoplenty:floodplain", "required": false},
+    {"id": "terralith:orchid_swamp", "required": false},
+    {"id": "terralith:ice_marsh", "required": false},
+    {"id": "regions_unexplored:bayou", "required": false},
+    {"id": "regions_unexplored:old_growth_bayou", "required": false},
+    {"id": "regions_unexplored:fen", "required": false},
+    {"id": "regions_unexplored:marsh", "required": false},
+    {"id": "regions_unexplored:ancient_delta", "required": false},
+    {"id": "natures_spirit:marsh", "required": false},
+    {"id": "natures_spirit:bamboo_wetlands", "required": false},
+    {"id": "biomeswevegone:bayou", "required": false},
+    {"id": "biomeswevegone:cypress_swamplands", "required": false},
+    {"id": "biomeswevegone:cypress_wetlands", "required": false},
+    {"id": "biomeswevegone:white_mangrove_marshes", "required": false},
+    {"id": "environmental:marsh", "required": false},
+    {"id": "goodending:marshy_swamp", "required": false},
+    {"id": "twilightforest:swamp", "required": false},
+    {"id": "twilightforest:fire_swamp", "required": false},
+    {"id": "undergarden:blood_mushroom_bog", "required": false},
+    {"id": "undergarden:indigo_mushroom_bog", "required": false},
+    {"id": "undergarden:ink_mushroom_bog", "required": false},
+    {"id": "undergarden:veil_mushroom_bog", "required": false},
+    {"id": "eternal_starlight:dark_swamp", "required": false},
+    {"id": "betternether:nether_swampland", "required": false},
+    {"id": "betternether:nether_swampland_terraces", "required": false},
+    {"id": "betternether:old_swampland", "required": false},
+    {"id": "betterend:megalake", "required": false},
+    {"id": "betterend:megalake_grove", "required": false},
+    {"id": "deep_aether:yagroot_swamp", "required": false},
+    {"id": "tropicraft:mangroves", "required": false},
+    {"id": "tropicraft:overgrown_mangroves", "required": false},
+    {"id": "incendium:toxic_heap", "required": false},
+    {"id": "netherexp:exhaust_mire", "required": false},
+    {"id": "alexscaves:toxic_caves", "required": false},
+    {"id": "spectrum:dragonrot_swamp", "required": false},
+    {"id": "the_bumblezone:sugar_water_floor", "required": false}
   ]
 }

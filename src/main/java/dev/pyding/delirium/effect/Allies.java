@@ -1,5 +1,6 @@
 package dev.pyding.delirium.effect;
 
+import dev.pyding.delirium.MagicDelirium;
 import dev.pyding.delirium.brewing.Splash;
 import dev.pyding.delirium.mushroom.*;
 import java.util.*;
@@ -8,10 +9,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.event.entity.living.*;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.event.entity.living.*;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -22,7 +22,6 @@ public final class Allies {
 
     public static void register(IEventBus bus) {
         bus.addListener(Allies::death);
-        bus.addListener(Allies::tick);
         bus.addListener(Allies::target);
         bus.addListener((LivingDropsEvent e) -> { if (is(e.getEntity())) e.setCanceled(true); });
         bus.addListener((LivingExperienceDropEvent e) -> { if (is(e.getEntity())) e.setCanceled(true); });
@@ -35,7 +34,7 @@ public final class Allies {
         if (!(event.getEntity() instanceof Mob dead) || !(dead.level() instanceof ServerLevel l) || is(dead)
             || dead instanceof Slime || dead instanceof Creeper || dead.getType().is(Tags.EntityTypes.BOSSES)
             || !(event.getSource().getEntity() instanceof Mob killer)) return;
-        var fight=killer.getExistingDataOrNull(FIGHT);
+        var fight=MagicDelirium.FIGHT.get(killer);
         if (fight==null || !fight.hypnosis() || fight.multiplier()<2 || fight.end()<=l.getGameTime()) return;
         Player owner=Mycelium.master(l,dead.position(),Kind.ZOMBIUM,22);
         if (owner==null || !(dead.getType().create(l) instanceof Mob ally)) return;
@@ -53,8 +52,8 @@ public final class Allies {
         Flourish.sprinkle(l,ally.blockPosition(),Kind.ZOMBIUM);
     }
 
-    private static void tick(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof Mob mob) || mob.tickCount%10!=0 || !(mob.level() instanceof ServerLevel l) || !is(mob)) return;
+    static void tick(LivingEntity e) {
+        if (!(e instanceof Mob mob) || mob.tickCount%10!=0 || !(mob.level() instanceof ServerLevel l) || !is(mob)) return;
         var data=mob.getPersistentData();
         if (data.getLong(UNTIL)<=l.getGameTime()) {
             l.sendParticles(ParticleTypes.POOF,mob.getX(),mob.getY()+.6,mob.getZ(),12,.3,.4,.3,.02);
@@ -62,19 +61,19 @@ public final class Allies {
             return;
         }
         if (mob.isOnFire() && l.isDay()) mob.clearFire();
-        var fight=mob.getExistingDataOrNull(FIGHT);
+        var fight=MagicDelirium.FIGHT.get(mob);
         if (fight!=null && fight.target()!=null && fight.target().isAlive()) return;
         var owner=l.getPlayerByUUID(data.getUUID(OWNER));
         var foe=l.getEntitiesOfClass(Mob.class,mob.getBoundingBox().inflate(SIGHT),m -> m instanceof Enemy && m.isAlive() && !is(m))
             .stream().min(Comparator.comparingDouble(m -> m.distanceToSqr(mob))).orElse(null);
         if (foe!=null) {
-            mob.setData(FIGHT,new Splash.Fight(foe,null,data.getLong(UNTIL),false));
+            MagicDelirium.FIGHT.put(mob,new Splash.Fight(foe,null,data.getLong(UNTIL),false));
             Splash.aim(mob,foe);
         } else if (owner!=null && mob.distanceToSqr(owner)>16) mob.getNavigation().moveTo(owner,1.1);
     }
 
     private static void target(LivingChangeTargetEvent event) {
-        var next=event.getNewAboutToBeSetTarget();
+        var next=event.getNewTarget();
         if (next!=null && is(event.getEntity()) && (next instanceof Player || is(next))) event.setCanceled(true);
     }
 }

@@ -19,7 +19,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 
 public final class FirstMushroom {
     private static final String SEEN=MagicDelirium.ID+".firstMushroom";
@@ -69,7 +69,7 @@ public final class FirstMushroom {
                 }
                 if (cost>=score) continue;
                 var state=chunk.getBlockState(pos);
-                if (!state.isAir() && !state.is(Blocks.SHORT_GRASS) && !state.is(Blocks.FERN) && !state.is(Blocks.SNOW)) continue;
+                if (!state.isAir() && !state.is(Blocks.GRASS) && !state.is(Blocks.FERN) && !state.is(Blocks.SNOW)) continue;
                 var ground=chunk.getBlockState(pos.below());
                 if (ground.hasBlockEntity() || ground.is(BlockTags.LOGS) || !ground.isFaceSturdy(level,pos.below(),Direction.UP)) continue;
                 if (level.clip(new ClipContext(player.getEyePosition(),pos.getCenter(),ClipContext.Block.COLLIDER,

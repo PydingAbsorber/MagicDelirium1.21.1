@@ -1,128 +1,39 @@
 {
   "values": [
-    "#c:is_spooky",
     "minecraft:dark_forest",
+    "minecraft:deep_dark",
+    "#forge:is_spooky",
     "minecraft:soul_sand_valley",
     "#magicdelirium:fungal",
-    {
-      "id": "biomesoplenty:ominous_woods",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:dead_forest",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:old_growth_dead_forest",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:withered_abyss",
-      "required": false
-    },
-    {
-      "id": "terralith:cave/infested_caves",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:ashen_woodland",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:blackwood_taiga",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:old_growth_dark_forest",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:weeping_witch_forest",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:black_forest",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:forgotten_forest",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:pale_bog",
-      "required": false
-    },
-    {
-      "id": "atmospheric:grimwoods",
-      "required": false
-    },
-    {
-      "id": "twilightforest:dark_forest",
-      "required": false
-    },
-    {
-      "id": "twilightforest:dark_forest_center",
-      "required": false
-    },
-    {
-      "id": "twilightforest:spooky_forest",
-      "required": false
-    },
-    {
-      "id": "undergarden:smogstem_forest",
-      "required": false
-    },
-    {
-      "id": "undergarden:fields_of_sorrow",
-      "required": false
-    },
-    {
-      "id": "undergarden:forgotten_field",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:umbral_plains",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:the_abyss",
-      "required": false
-    },
-    {
-      "id": "betternether:soul_plain",
-      "required": false
-    },
-    {
-      "id": "betternether:bone_reef",
-      "required": false
-    },
-    {
-      "id": "betterend:shadow_forest",
-      "required": false
-    },
-    {
-      "id": "betterend:dragon_graveyards",
-      "required": false
-    },
-    {
-      "id": "incendium:withered_forest",
-      "required": false
-    },
-    {
-      "id": "netherexp:sorrowsquash_pastures",
-      "required": false
-    },
-    {
-      "id": "alexscaves:forlorn_hollows",
-      "required": false
-    },
-    {
-      "id": "thaumaturge:eerie",
-      "required": false
-    },
-    {
-      "id": "thaumaturge:tainted_lands",
-      "required": false
-    }
+    {"id": "biomesoplenty:ominous_woods", "required": false},
+    {"id": "biomesoplenty:dead_forest", "required": false},
+    {"id": "biomesoplenty:old_growth_dead_forest", "required": false},
+    {"id": "biomesoplenty:withered_abyss", "required": false},
+    {"id": "terralith:cave/infested_caves", "required": false},
+    {"id": "regions_unexplored:ashen_woodland", "required": false},
+    {"id": "regions_unexplored:blackwood_taiga", "required": false},
+    {"id": "natures_spirit:old_growth_dark_forest", "required": false},
+    {"id": "biomeswevegone:weeping_witch_forest", "required": false},
+    {"id": "biomeswevegone:black_forest", "required": false},
+    {"id": "biomeswevegone:forgotten_forest", "required": false},
+    {"id": "biomeswevegone:pale_bog", "required": false},
+    {"id": "atmospheric:grimwoods", "required": false},
+    {"id": "twilightforest:dark_forest", "required": false},
+    {"id": "twilightforest:dark_forest_center", "required": false},
+    {"id": "twilightforest:spooky_forest", "required": false},
+    {"id": "undergarden:smogstem_forest", "required": false},
+    {"id": "undergarden:fields_of_sorrow", "required": false},
+    {"id": "undergarden:forgotten_field", "required": false},
+    {"id": "eternal_starlight:umbral_plains", "required": false},
+    {"id": "eternal_starlight:the_abyss", "required": false},
+    {"id": "betternether:soul_plain", "required": false},
+    {"id": "betternether:bone_reef", "required": false},
+    {"id": "betterend:shadow_forest", "required": false},
+    {"id": "betterend:dragon_graveyards", "required": false},
+    {"id": "incendium:withered_forest", "required": false},
+    {"id": "netherexp:sorrowsquash_pastures", "required": false},
+    {"id": "alexscaves:forlorn_hollows", "required": false},
+    {"id": "thaumaturge:eerie", "required": false},
+    {"id": "thaumaturge:tainted_lands", "required": false}
   ]
 }

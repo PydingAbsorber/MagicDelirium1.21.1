@@ -18,7 +18,7 @@ import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.projectile.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -61,7 +61,7 @@ public final class Spores {
                 e.invulnerableTime=0;
             }
             Ember.scorch(e,120,ball.fierce?100:25);
-            e.igniteForSeconds(6);
+            e.setSecondsOnFire(6);
             // Flames cannot hurt a warden or a zombified piglin, but the blast can.
             var source=e.fireImmune()?l.damageSources().explosion(ball,null):l.damageSources().fireball(ball,null);
             if (e.hurt(source,damage) && e instanceof net.minecraft.world.entity.animal.SnowGolem
@@ -107,9 +107,8 @@ public final class Spores {
     }
 
     // Cross-shaped plants have no collision box. Check the swept path of spit.
-    public static void crossing(net.neoforged.neoforge.event.tick.EntityTickEvent.Pre event) {
-        if (!(event.getEntity() instanceof LlamaSpit shot) || !(shot.level() instanceof ServerLevel l)
-                || shot.getPersistentData().getBoolean("magicdelirium.seeded")) return;
+    public static void crossing(ServerLevel l,LlamaSpit shot) {
+        if (shot.getPersistentData().getBoolean("magicdelirium.seeded")) return;
         var end=shot.position().add(shot.getDeltaMovement());
         Habitat.nearby(l,shot.blockPosition(),3,root -> {
             var p=root.getBlockPos();
@@ -161,7 +160,7 @@ public final class Spores {
     public static boolean harmful(ItemStack dose) {
         if (dose.getItem() instanceof Elixir elixir) return Splash.color(elixir.kind)!=0;
         for (var effect:Draught.effects(dose))
-            if (effect.getEffect().value().getCategory()==MobEffectCategory.HARMFUL) return true;
+            if (effect.getEffect().getCategory()==MobEffectCategory.HARMFUL) return true;
         return false;
     }
     /** A prick or a blow repeats the harmful side of the potion on its victim. */
@@ -182,7 +181,7 @@ public final class Spores {
             return;
         }
         for (var effect:Draught.effects(dose)) {
-            var type=effect.getEffect().value();
+            var type=effect.getEffect();
             if (type.getCategory()!=MobEffectCategory.HARMFUL) continue;
             if (type.isInstantenous()) type.applyInstantenousEffect(owner,owner,e,effect.getAmplifier(),1);
             else e.addEffect(new MobEffectInstance(effect));

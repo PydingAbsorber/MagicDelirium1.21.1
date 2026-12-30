@@ -5,10 +5,10 @@ import dev.pyding.delirium.brewing.MushroomField;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
 
 @EventBusSubscriber(modid=MagicDelirium.ID,value=Dist.CLIENT)
 public final class FieldOutline {
@@ -17,8 +17,8 @@ public final class FieldOutline {
     private static int ticks;
     public static void show(BlockPos origin) { pos=origin.immutable(); ticks=60; }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
-        if(ticks==0) return;
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
+        if(event.phase!=TickEvent.Phase.END || ticks==0) return;
         var l=Minecraft.getInstance().level;
         if(l==null || !l.getBlockState(pos).is(MagicDelirium.POT.get())) { ticks=0; return; }
         if(--ticks%5!=4) return;

@@ -5,11 +5,9 @@ import dev.pyding.delirium.effect.Adhesion;
 import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.effect.Slumber;
 import dev.pyding.delirium.mushroom.Kind;
-import dev.pyding.delirium.mushroom.Thicket;
 import dev.pyding.delirium.network.Lift;
 import dev.pyding.delirium.network.Mark;
 import dev.pyding.delirium.worldgen.Habitat;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -21,10 +19,8 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.event.entity.living.*;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraftforge.event.entity.living.*;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 import static dev.pyding.delirium.mushroom.Mycelium.*;
@@ -33,11 +29,11 @@ public final class Elixir extends Item {
     static final ResourceKey<DamageType> REFLECTION=ResourceKey.create(Registries.DAMAGE_TYPE,id("reflection"));
     public final Kind kind;
     public Elixir(Kind kind) {
-        super(new Properties().stacksTo(16).component(MagicDelirium.STATS.get(),BrewStats.BASE).rarity(Rarity.RARE));
+        super(new Properties().stacksTo(16).rarity(Rarity.RARE));
         this.kind = kind;
     }
     @Override public UseAnim getUseAnimation(ItemStack stack) { return Splash.color(kind)==0 ? UseAnim.DRINK : UseAnim.NONE; }
-    @Override public int getUseDuration(ItemStack stack, LivingEntity living) { return 32; }
+    @Override public int getUseDuration(ItemStack stack) { return 32; }
     @Override public InteractionResultHolder<ItemStack> use(Level l, Player p, InteractionHand hand) {
         int color=Splash.color(kind);
         if (color==0) return ItemUtils.startUsingInstantly(l,p,hand);
@@ -50,21 +46,21 @@ public final class Elixir extends Item {
 
     ItemStack bottle(String finish) {
         var stack = new ItemStack(this);
-        if (!finish.isEmpty()) CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> tag.putString(ADDITIVE,finish));
+        if (!finish.isEmpty()) stack.getOrCreateTag().putString(ADDITIVE,finish);
         return stack;
     }
 
     public static String finish(ItemStack stack) {
-        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getString(ADDITIVE);
+        return stack.hasTag()?stack.getTag().getString(ADDITIVE):"";
     }
 
     private static final String DENSE="magicdelirium.concentrated";
     static boolean concentrated(ItemStack stack) {
-        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getBoolean(DENSE);
+        return stack.hasTag() && stack.getTag().getBoolean(DENSE);
     }
-    static void concentrate(ItemStack stack) { CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> tag.putBoolean(DENSE,true)); }
+    static void concentrate(ItemStack stack) { stack.getOrCreateTag().putBoolean(DENSE,true); }
 
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context,
+    @Override public void appendHoverText(ItemStack stack, Level context,
                                           java.util.List<net.minecraft.network.chat.Component> tooltip, TooltipFlag flag) {
         String choice=finish(stack);
         if (WARD.equals(choice) || SHARE.equals(choice)) {
@@ -73,8 +69,6 @@ public final class Elixir extends Item {
         }
         if (concentrated(stack)) tooltip.add(tr("concentrate").copy().withStyle(net.minecraft.ChatFormatting.GOLD));
         tooltip.add(tr("tooltip."+kind.id()).copy().withStyle(net.minecraft.ChatFormatting.AQUA));
-        if (kind==Kind.MINT && net.neoforged.fml.ModList.get().isLoaded("thaumaturge"))
-            tooltip.add(tr("tooltip.goggles").copy().withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
     }
 
     /** What the stats of this very bottle come to: the effect, the area in blocks and the time in seconds. */
@@ -126,7 +120,7 @@ public final class Elixir extends Item {
         if (!(e instanceof Player p) || Splash.color(kind)!=0) return stack;
         if (level.isClientSide) return stack;
         drink(stack,p);
-        stack.consume(1,p);
+        Splash.spend(stack,1,p);
         return stack;
     }
 
@@ -186,17 +180,17 @@ public final class Elixir extends Item {
             case PUFF -> Lift.start(p,stats.jumps(),stats.range(4),stats.ticks(400));
             case PRICKLE -> {
                 data.putDouble(REFLECT,stats.reflection());
-                effect(p,MIRROR,stats.ticks(1200),0);
+                effect(p,MIRROR.get(),stats.ticks(1200),0);
             }
             case DOZE -> {
                 data.putFloat(HEAL,stats.strength(1));
-                effect(p,DREAM,stats.ticks(1200),0);
+                effect(p,DREAM.get(),stats.ticks(1200),0);
             }
             case MINT -> {
                 data.putDouble(SCAN,stats.range(20));
                 data.putInt(GOLD,stats.gold());
                 data.putInt(GLOW,Math.round(stats.strength(30)));
-                effect(p,RADAR,stats.ticks(900),0);
+                effect(p,RADAR.get(),stats.ticks(900),0);
             }
             default -> {}
         }
@@ -225,28 +219,25 @@ public final class Elixir extends Item {
         bounty(event,Items.GOLD_NUGGET,gold%9);
     }
 
-    public static void tick(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item && item.level() instanceof ServerLevel server)
-            Thicket.eat(server,item);
-        if (!(event.getEntity() instanceof LivingEntity e)) return;
+    public static void tick(LivingEntity e) {
         if (e.level() instanceof ServerLevel server) {
             Mark.sync(e);
             Slumber.tick(server,e);
         }
-        if (e instanceof Mob mob && !mob.level().isClientSide && !e.hasEffect(SLEEP)) {
-            var fight=mob.getExistingDataOrNull(FIGHT);
+        if (e instanceof Mob mob && !mob.level().isClientSide && !e.hasEffect(SLEEP.get())) {
+            var fight=MagicDelirium.FIGHT.get(mob);
             if (fight!=null) fight.tick(mob);
         }
-        if (e.hasEffect(STUCK)) {
+        if (e.hasEffect(STUCK.get())) {
             var data=e.getPersistentData();
             Adhesion.tick(e,data.contains(GLUE)?data.getDouble(GLUE):.18);
         }
         if (!(e instanceof Player p) || !(p.level() instanceof ServerLevel l) || p.tickCount%20 != 0) return;
-        if (p.hasEffect(DREAM) && p.isShiftKeyDown()) {
+        if (p.hasEffect(DREAM.get()) && p.isShiftKeyDown()) {
             p.heal(p.getPersistentData().contains(HEAL)?p.getPersistentData().getFloat(HEAL):1);
             effect(p,MobEffects.INVISIBILITY,30,0);
         }
-        if (p.hasEffect(RADAR)) {
+        if (p.hasEffect(RADAR.get())) {
             // Power controls how long the outline remains after leaving the scan.
             var data=p.getPersistentData();
             double radius=data.contains(SCAN)?data.getDouble(SCAN):20;
@@ -264,24 +255,36 @@ public final class Elixir extends Item {
         }
     }
 
-    public static void insulation(LivingIncomingDamageEvent event) {
+    public static void insulation(LivingHurtEvent event) {
         if (!(event.getEntity() instanceof Player p) || !p.hasEffect(MobEffects.FIRE_RESISTANCE)) return;
         var resistance=p.getEffect(MobEffects.DAMAGE_RESISTANCE);
         var data=p.getPersistentData();
         if (resistance==null || resistance.getAmplifier()!=1 || data.getLong(COLD_END)<=p.level().getGameTime()) return;
         float factor=data.getFloat(COLD);
-        if (factor!=1) event.addReductionModifier(
-            net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.MOB_EFFECTS,
-            (container,amount)->Math.min(container.getNewDamage(),amount*factor));
+        // Vanilla takes 40% away later. Scale the hit so that both together give the promised share.
+        if (factor!=1 && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_RESISTANCE)
+                && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_EFFECTS))
+            event.setAmount(event.getAmount()*Math.max(0,1-.4f*factor)/.6f);
     }
 
-    public static void reflect(LivingDamageEvent.Post event) {
+    /** Hits before armour and effects weaken them. */
+    private static final java.util.Map<Player,Float> BLOWS=new com.google.common.collect.MapMaker().weakKeys().makeMap();
+    public static void blow(LivingHurtEvent event) {
+        if (event.getEntity() instanceof Player p && !p.level().isClientSide && p.hasEffect(MIRROR.get())) BLOWS.put(p,event.getAmount());
+    }
+
+    public static DamageSource source(Level level,ResourceKey<DamageType> type,Entity from) {
+        return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type),from);
+    }
+
+    public static void reflect(LivingDamageEvent event) {
         var source=event.getSource();
-        if (source.is(DamageTypes.THORNS) || source.is(REFLECTION)) return;
-        if (event.getEntity() instanceof Player p && !p.level().isClientSide && p.hasEffect(MIRROR)
-            && event.getOriginalDamage()>0 && source.getEntity() instanceof LivingEntity attacker
+        if (!(event.getEntity() instanceof Player p)) return;
+        var blow=BLOWS.remove(p);
+        if (blow==null || blow<=0 || source.is(DamageTypes.THORNS) || source.is(REFLECTION)) return;
+        if (p.hasEffect(MIRROR.get()) && source.getEntity() instanceof LivingEntity attacker
             && attacker!=p && attacker.isAlive()
-            && attacker.hurt(p.damageSources().source(REFLECTION,p),event.getOriginalDamage()*(p.getPersistentData().contains(REFLECT)?p.getPersistentData().getFloat(REFLECT):.5f)))
+            && attacker.hurt(source(p.level(),REFLECTION,p),blow*(p.getPersistentData().contains(REFLECT)?p.getPersistentData().getFloat(REFLECT):.5f)))
             Flourish.echo(attacker,Kind.PRICKLE,.8f);
     }
 }

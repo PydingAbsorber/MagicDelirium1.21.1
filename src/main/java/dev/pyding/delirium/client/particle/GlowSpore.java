@@ -7,32 +7,27 @@ import dev.pyding.delirium.effect.Flourish;
 import dev.pyding.delirium.mushroom.Kind;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 
-@EventBusSubscriber(modid=MagicDelirium.ID,value=Dist.CLIENT)
+@EventBusSubscriber(bus=EventBusSubscriber.Bus.MOD,modid=MagicDelirium.ID,value=Dist.CLIENT)
 public final class GlowSpore extends TextureSheetParticle {
     // Kenney's sprites encode light intensity on black.
-    private static boolean glowing;
-    static final ParticleRenderType GLOW=(tessellator,textures)->{
-        var buffer=ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT.begin(tessellator,textures);
-        RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE);
-        RenderSystem.depthMask(false);
-        glowing=true;
-        return buffer;
+    static final ParticleRenderType GLOW=new ParticleRenderType() {
+        public void begin(com.mojang.blaze3d.vertex.BufferBuilder buffer,net.minecraft.client.renderer.texture.TextureManager textures) {
+            PARTICLE_SHEET_TRANSLUCENT.begin(buffer,textures);
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE);
+            RenderSystem.depthMask(false);
+        }
+        public void end(com.mojang.blaze3d.vertex.Tesselator tessellator) {
+            PARTICLE_SHEET_TRANSLUCENT.end(tessellator);
+            RenderSystem.defaultBlendFunc();
+        }
     };
 
-    @SubscribeEvent public static void resetBlend(RenderLevelStageEvent event) {
-        if (glowing && event.getStage()==RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
-            RenderSystem.defaultBlendFunc();
-            glowing=false;
-        }
-    }
-
-    @SubscribeEvent public static void renderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) {
+    @SubscribeEvent public static void renderers(net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(MagicDelirium.EMBER.get(),c->new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(c,1.15f,true));
     }
 

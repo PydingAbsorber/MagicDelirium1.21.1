@@ -1,100 +1,31 @@
 {
   "values": [
-    "#c:is_badlands",
+    "#minecraft:is_badlands",
     "minecraft:nether_wastes",
     "minecraft:crimson_forest",
     "#magicdelirium:fungal",
-    {
-      "id": "terralith:bryce_canyon",
-      "required": false
-    },
-    {
-      "id": "terralith:savanna_badlands",
-      "required": false
-    },
-    {
-      "id": "terralith:snowy_badlands",
-      "required": false
-    },
-    {
-      "id": "terralith:white_mesa",
-      "required": false
-    },
-    {
-      "id": "terralith:warped_mesa",
-      "required": false
-    },
-    {
-      "id": "terralith:painted_mountains",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:glistering_meadow",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:golden_boreal_taiga",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:golden_wilds",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:rugged_badlands",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:sierra_badlands",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:red_rock_valley",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:red_rock_peaks",
-      "required": false
-    },
-    {
-      "id": "betternether:nether_grasslands",
-      "required": false
-    },
-    {
-      "id": "betternether:poor_nether_grasslands",
-      "required": false
-    },
-    {
-      "id": "betternether:wart_forest",
-      "required": false
-    },
-    {
-      "id": "betternether:wart_forest_edge",
-      "required": false
-    },
-    {
-      "id": "betternether:crimson_glowing_woods",
-      "required": false
-    },
-    {
-      "id": "deep_aether:golden_grove",
-      "required": false
-    },
-    {
-      "id": "deep_aether:golden_heights",
-      "required": false
-    },
-    {
-      "id": "incendium:quartz_flats",
-      "required": false
-    },
-    {
-      "id": "jamd:nether",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:undergrowth",
-      "required": false
-    }
+    {"id": "terralith:bryce_canyon", "required": false},
+    {"id": "terralith:savanna_badlands", "required": false},
+    {"id": "terralith:snowy_badlands", "required": false},
+    {"id": "terralith:white_mesa", "required": false},
+    {"id": "terralith:warped_mesa", "required": false},
+    {"id": "terralith:painted_mountains", "required": false},
+    {"id": "regions_unexplored:glistering_meadow", "required": false},
+    {"id": "regions_unexplored:golden_boreal_taiga", "required": false},
+    {"id": "natures_spirit:golden_wilds", "required": false},
+    {"id": "biomeswevegone:rugged_badlands", "required": false},
+    {"id": "biomeswevegone:sierra_badlands", "required": false},
+    {"id": "biomeswevegone:red_rock_valley", "required": false},
+    {"id": "biomeswevegone:red_rock_peaks", "required": false},
+    {"id": "betternether:nether_grasslands", "required": false},
+    {"id": "betternether:poor_nether_grasslands", "required": false},
+    {"id": "betternether:wart_forest", "required": false},
+    {"id": "betternether:wart_forest_edge", "required": false},
+    {"id": "betternether:crimson_glowing_woods", "required": false},
+    {"id": "deep_aether:golden_grove", "required": false},
+    {"id": "deep_aether:golden_heights", "required": false},
+    {"id": "incendium:quartz_flats", "required": false},
+    {"id": "jamd:nether", "required": false},
+    {"id": "biomesoplenty:undergrowth", "required": false}
   ]
 }

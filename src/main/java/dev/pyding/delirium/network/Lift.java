@@ -1,32 +1,21 @@
 package dev.pyding.delirium.network;
 
 import dev.pyding.delirium.MagicDelirium;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-public record Lift(boolean forward) implements CustomPacketPayload {
+public record Lift(boolean forward) {
     private static final String JUMPS=MagicDelirium.ID+".jumps", RANGE=MagicDelirium.ID+".liftRange";
-    private static final Type<Lift> TYPE = new Type<>(MagicDelirium.id("lift"));
-
-    public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToServer(TYPE, StreamCodec.composite(ByteBufCodecs.BOOL,Lift::forward,Lift::new),
-            (packet,context) -> packet.again(context.player()));
-    }
-    @Override public Type<Lift> type() { return TYPE; }
 
     public static void start(Player p,int charges,double range,int ticks) {
         var data=p.getPersistentData();
         data.putInt(JUMPS,charges);
         data.putDouble(RANGE,range);
-        p.removeEffect(MagicDelirium.SECOND_WIND);
+        p.removeEffect(MagicDelirium.SECOND_WIND.get());
         if (charges>0 && ticks>0)
-            p.addEffect(new MobEffectInstance(MagicDelirium.SECOND_WIND,ticks));
+            p.addEffect(new MobEffectInstance(MagicDelirium.SECOND_WIND.get(),ticks));
         launch(p,range,false);
     }
 
@@ -56,14 +45,14 @@ public record Lift(boolean forward) implements CustomPacketPayload {
         p.hurtMarked=true;
     }
 
-    private void again(Player p) {
+    void again(Player p) {
         if (!p.isAlive() || p.onGround() || p.isPassenger() || p.isInWaterOrBubble() || p.isInLava()
-            || p.getAbilities().flying || p.hasEffect(MagicDelirium.SLEEP) || !p.hasEffect(MagicDelirium.SECOND_WIND)) return;
+            || p.getAbilities().flying || p.hasEffect(MagicDelirium.SLEEP.get()) || !p.hasEffect(MagicDelirium.SECOND_WIND.get())) return;
         var data=p.getPersistentData();
         int left=data.getInt(JUMPS);
         if (left<=0) return;
         data.putInt(JUMPS,left-1);
-        if (left==1) p.removeEffect(MagicDelirium.SECOND_WIND);
+        if (left==1) p.removeEffect(MagicDelirium.SECOND_WIND.get());
         launch(p,data.contains(RANGE)?data.getDouble(RANGE):4,forward);
         dev.pyding.delirium.effect.Flourish.echo(p,dev.pyding.delirium.mushroom.Kind.PUFF,.6f);
     }

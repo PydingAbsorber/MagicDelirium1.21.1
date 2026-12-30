@@ -1,5 +1,6 @@
 package dev.pyding.delirium.mushroom;
 
+import dev.pyding.delirium.MagicDelirium;
 import dev.pyding.delirium.brewing.Elixir;
 import dev.pyding.delirium.brewing.Splash;
 import dev.pyding.delirium.effect.Adhesion;
@@ -23,9 +24,8 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -80,7 +80,7 @@ public final class Mycelium extends BlockEntity {
         setChanged();
         if (level!=null) level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
     }
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    @Override public CompoundTag getUpdateTag() {
         var tag=new CompoundTag();
         saveOwner(tag);
         var ends=vines.entrySet().stream().filter(v -> worldPosition.compareTo(v.getKey())<0 && v.getValue().shown()).toList();
@@ -112,17 +112,17 @@ public final class Mycelium extends BlockEntity {
         return best;
     }
 
-    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag,registries);
-        if (!infusion.isEmpty()) tag.put("brew",infusion.save(registries));
+    @Override protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        if (!infusion.isEmpty()) tag.put("brew",infusion.save(new CompoundTag()));
         tag.putInt("hits",hits);
         tag.putLong("until",sleepingUntil);
         tag.putLong("ripe",ripe);
         saveOwner(tag);
     }
-    @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries) {
-        super.loadAdditional(tag,registries);
-        infusion=ItemStack.parseOptional(registries,tag.getCompound("brew"));
+    @Override public void load(CompoundTag tag) {
+        super.load(tag);
+        infusion=ItemStack.of(tag.getCompound("brew"));
         hits=tag.getInt("hits");
         sleepingUntil=tag.getLong("until");
         ripe=tag.getLong("ripe");
@@ -134,6 +134,12 @@ public final class Mycelium extends BlockEntity {
         label=tag.getString("label");
         biome=tag.getString("biome");
         number=tag.getInt("number");
+    }
+    /** The renderer also draws the vines, so they must stay visible while the mushroom itself is not. */
+    @Override public AABB getRenderBoundingBox() {
+        var box=new AABB(worldPosition);
+        for (var end:brambles.keySet()) box=box.minmax(new AABB(end));
+        return box;
     }
     boolean asleep(ServerLevel level) {return sleepingUntil>level.getGameTime();}
     public boolean isAsleep() { return level instanceof ServerLevel l && asleep(l); }
@@ -171,7 +177,7 @@ public final class Mycelium extends BlockEntity {
 
     private static void announce(ServerLevel l,Whisper packet) {
         for (var p:l.players()) if (p.distanceToSqr(packet.pos().getCenter())<=144)
-            PacketDistributor.sendToPlayer(p,packet);
+            dev.pyding.delirium.network.Packets.send(p,packet);
     }
 
     private void say(ServerLevel l,Kind k,String key,int variant) {
@@ -265,15 +271,15 @@ public final class Mycelium extends BlockEntity {
                     if (state.hasProperty(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT))
                         l.setBlockAndUpdate(at,state.setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT,true));
                     furnace.setChanged();
-                } else feed(l,at);
+                } else feed(be);
             }
         }
     }
-    private static void feed(ServerLevel l,BlockPos at) {
+    private static void feed(BlockEntity machine) {
         var cinder=new ItemStack(CINDER.get());
         var junk=new ItemStack(net.minecraft.world.item.Items.DIRT);
         for (int side=-1;side<6;side++) {
-            var store=l.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,at,side<0?null:Direction.values()[side]);
+            var store=machine.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER,side<0?null:Direction.values()[side]).orElse(null);
             if (store==null || store.getSlots()>=9) continue;
             for (int i=0;i<store.getSlots();i++) {
                 if (store.getStackInSlot(i).is(CINDER.get())) return;
@@ -334,7 +340,7 @@ public final class Mycelium extends BlockEntity {
         });
     }
 
-    private float charge(long now) { return ripe==0?0:Math.clamp((now-ripe)/(float)CHARGING,0,1); }
+    private float charge(long now) { return ripe==0?0:net.minecraft.util.Mth.clamp((now-ripe)/(float)CHARGING,0,1); }
 
     /** A mushroom set down again must not skip its cooldown: it takes root for at least one full pause between attacks. */
     void settle(Kind kind) {
@@ -443,7 +449,7 @@ public final class Mycelium extends BlockEntity {
                 if (now >= nextAggro) {
                     nextAggro = now + 160;
                     for (var e : crowd) if (e instanceof Player pl) {
-                        effect(pl,TWIST,45,0);
+                        effect(pl,TWIST.get(),45,0);
                         victim = pl;
                     }
                 }
@@ -456,15 +462,15 @@ public final class Mycelium extends BlockEntity {
                     if (crowd.size() < 2) continue;
                     var target = victim != null ? victim : crowd.get((i+1) % crowd.size());
                     if (!target.isAlive()) continue;
-                    var old=mob.getExistingDataOrNull(FIGHT);
-                    mob.setData(FIGHT,new Splash.Fight(target,old==null ? mob.getTarget() : old.previous(),end,true,strong?2:1));
+                    var old=MagicDelirium.FIGHT.get(mob);
+                    MagicDelirium.FIGHT.put(mob,new Splash.Fight(target,old==null ? mob.getTarget() : old.previous(),end,true,strong?2:1));
                     Splash.aim(mob,target);
 
                 }
             }
             case SNOT -> {
                 for (var e : crowd) {
-                    if (e.hasEffect(STUCK) || !strong && !fast(e)) continue;
+                    if (e.hasEffect(STUCK.get()) || !strong && !fast(e)) continue;
                     Vec3 path = e.getBoundingBox().getCenter().subtract(center);
                     if (!clear(l,center,e)) continue;
                     if (now >= nextWarning) {
@@ -479,10 +485,10 @@ public final class Mycelium extends BlockEntity {
                     Slumber.hit(e);
                     glue(e,100);
                     if (strong) {
-                        effect(e,CORROSION,160,0);
+                        effect(e,CORROSION.get(),160,0);
                         for (var slot:EquipmentSlot.values()) {
                             var gear=e.getItemBySlot(slot);
-                            if (gear.isDamageableItem()) gear.hurtAndBreak(40,e,slot);
+                            if (gear.isDamageableItem()) gear.hurtAndBreak(40,e,victim -> victim.broadcastBreakEvent(slot));
                         }
                     }
                     nextPower = now + 25;
@@ -536,16 +542,16 @@ public final class Mycelium extends BlockEntity {
 
     static boolean fast(LivingEntity e) {
         // The server learns how fast a player moves only from the client's own reports.
-        if (e instanceof Player p) return p.isSprinting() || p.getKnownMovement().horizontalDistance()>.24;
+        if (e instanceof Player p) return p.isSprinting() || dev.pyding.delirium.effect.Motion.of(p).horizontalDistance()>.24;
         return e.isSprinting() || Math.hypot(e.getX()-e.xOld,e.getZ()-e.zOld)>.19 || e.getDeltaMovement().horizontalDistance()>.19;
     }
     public static void glue(LivingEntity e, int ticks) {
         e.getPersistentData().remove(Elixir.GLUE);
-        effect(e,STUCK,ticks,0);
+        effect(e,STUCK.get(),ticks,0);
         effect(e,MobEffects.MOVEMENT_SLOWDOWN,ticks,4);
         e.setSprinting(false);
     }
-    public static void effect(LivingEntity e, Holder<MobEffect> effect, int ticks, int amp) {
+    public static void effect(LivingEntity e, MobEffect effect, int ticks, int amp) {
         if (ticks>0) e.addEffect(new MobEffectInstance(effect,ticks,amp));
     }
     public static boolean hop(LivingEntity e, int range) {
@@ -561,21 +567,21 @@ public final class Mycelium extends BlockEntity {
         return false;
     }
 
-    public static void extendHypnosis(LivingDamageEvent.Post event) {
-        if (event.getNewDamage()<=0 || !(event.getEntity() instanceof Mob victim)
+    public static void extendHypnosis(LivingDamageEvent event) {
+        if (event.getAmount()<=0 || !(event.getEntity() instanceof Mob victim)
             || !(event.getSource().getEntity() instanceof Mob attacker) || attacker==victim
             || !(attacker.level() instanceof ServerLevel level)) return;
-        var fight=attacker.getExistingDataOrNull(FIGHT);
+        var fight=MagicDelirium.FIGHT.get(attacker);
         if (fight==null || !fight.hypnosis() || fight.end()<=level.getGameTime()) return;
-        long end=fight.end()+(victim.isDeadOrDying() ? 100 : 40);
+        long end=fight.end()+(victim.getHealth()<=event.getAmount() ? 100 : 40);
         attacker.getPersistentData().putLong(INFECTED,end);
-        attacker.setData(FIGHT,new Splash.Fight(fight.target(),fight.previous(),end,true,fight.multiplier()));
+        MagicDelirium.FIGHT.put(attacker,new Splash.Fight(fight.target(),fight.previous(),end,true,fight.multiplier()));
     }
 
     public static void death(LivingDeathEvent event) {
         var e = event.getEntity();
         if (!(e instanceof Mob) || !(e.level() instanceof ServerLevel l)) return;
-        if (e.hasEffect(STUCK) && Adhesion.flies(e)) {
+        if (e.hasEffect(STUCK.get()) && Adhesion.flies(e)) {
             var ground=e.blockPosition();
             while (ground.getY()>l.getMinBuildHeight() && l.isEmptyBlock(ground.below())) ground=ground.below();
             Habitat.grow(l,ground,Kind.SNOT);

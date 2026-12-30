@@ -10,16 +10,15 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.EntityRenderersEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
-@EventBusSubscriber(modid=ID,value=Dist.CLIENT)
+@EventBusSubscriber(bus=EventBusSubscriber.Bus.MOD,modid=ID,value=Dist.CLIENT)
 public final class InfusionBadge implements BlockEntityRenderer<Mycelium> {
     private final BlockEntityRendererProvider.Context context;
     private static final RenderType[] ICONS={null,icon("rain"),icon("storm"),icon("snow")};
@@ -36,12 +35,6 @@ public final class InfusionBadge implements BlockEntityRenderer<Mycelium> {
 
     @Override public int getViewDistance() { return 48; }
 
-    @Override public AABB getRenderBoundingBox(Mycelium root) {
-        var box=new AABB(root.getBlockPos());
-        for (var end:root.brambles.keySet()) box=box.minmax(new AABB(end));
-        return box;
-    }
-
     @Override public void render(Mycelium root,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
         root.brambles.forEach((end,torn) -> bramble(root,end,torn,pose,buffers));
         var state=root.getBlockState();
@@ -54,10 +47,10 @@ public final class InfusionBadge implements BlockEntityRenderer<Mycelium> {
         var v=buffers.getBuffer(ICONS[sky]);
         var m=pose.last();
         float u=23/32f, t=9/32f;
-        v.addVertex(m,.28f,-.54f,.22f).setColor(-1).setUv(u,0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,0,0,1);
-        v.addVertex(m,.28f,-.26f,.22f).setColor(-1).setUv(u,t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,0,0,1);
-        v.addVertex(m,.56f,-.26f,.22f).setColor(-1).setUv(1,t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,0,0,1);
-        v.addVertex(m,.56f,-.54f,.22f).setColor(-1).setUv(1,0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,0,0,1);
+        v.vertex(m.pose(),.28f,-.54f,.22f).color(-1).uv(u,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m.normal(),0,0,1).endVertex();
+        v.vertex(m.pose(),.28f,-.26f,.22f).color(-1).uv(u,t).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m.normal(),0,0,1).endVertex();
+        v.vertex(m.pose(),.56f,-.26f,.22f).color(-1).uv(1,t).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m.normal(),0,0,1).endVertex();
+        v.vertex(m.pose(),.56f,-.54f,.22f).color(-1).uv(1,0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m.normal(),0,0,1).endVertex();
         pose.popPose();
     }
 
@@ -74,7 +67,7 @@ public final class InfusionBadge implements BlockEntityRenderer<Mycelium> {
         var up=way.horizontalDistanceSqr()<.01?new Vec3(0,0,.5):new Vec3(0,.5,0);
         var v=buffers.getBuffer(BRAMBLE);
         var m=pose.last();
-        int color=WEAR[Math.clamp(torn,0,WEAR.length-1)];
+        int color=WEAR[net.minecraft.util.Mth.clamp(torn,0,WEAR.length-1)];
         for (int i=0;i<tiles;i++) {
             var a=way.scale(i/(double)tiles).add(.5,.5,.5);
             var b=way.scale((i+1)/(double)tiles).add(.5,.5,.5);
@@ -89,6 +82,6 @@ public final class InfusionBadge implements BlockEntityRenderer<Mycelium> {
         }
     }
     private static void corner(com.mojang.blaze3d.vertex.VertexConsumer v,PoseStack.Pose m,Vec3 at,float u,float t,int color,int light) {
-        v.addVertex(m,(float)at.x,(float)at.y,(float)at.z).setColor(color).setUv(u,t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m,0,1,0);
+        v.vertex(m.pose(),(float)at.x,(float)at.y,(float)at.z).color(color).uv(u,t).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(m.normal(),0,1,0).endVertex();
     }
 }

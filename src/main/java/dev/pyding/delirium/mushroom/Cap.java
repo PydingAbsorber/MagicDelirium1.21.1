@@ -35,8 +35,8 @@ public final class Cap extends Block implements EntityBlock, SimpleWaterloggedBl
         registerDefaultState(defaultBlockState().setValue(AGE, 2).setValue(WATERLOGGED,false));
     }
 
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(AGE,WATERLOGGED,SKY); }
-    @Override protected java.util.List<ItemStack> getDrops(BlockState state,LootParams.Builder loot) {
+    @Override public void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(AGE,WATERLOGGED,SKY); }
+    @Override public java.util.List<ItemStack> getDrops(BlockState state,LootParams.Builder loot) {
         var drops=super.getDrops(state,loot);
         int sky=state.getValue(SKY);
         if(sky==0) return drops;
@@ -46,28 +46,28 @@ public final class Cap extends Block implements EntityBlock, SimpleWaterloggedBl
         return result;
     }
 
-    @Override protected VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) {
+    @Override public VoxelShape getShape(BlockState s, BlockGetter l, BlockPos p, CollisionContext c) {
         return SHAPES[s.getValue(AGE)];
     }
-    @Override protected boolean canSurvive(BlockState s, LevelReader l, BlockPos p) {
+    @Override public boolean canSurvive(BlockState s, LevelReader l, BlockPos p) {
         return l.getBlockState(p.below()).isFaceSturdy(l, p.below(), Direction.UP);
     }
-    @Override public boolean canPlaceLiquid(Player player,BlockGetter l,BlockPos p,BlockState s,Fluid f) {
+    @Override public boolean canPlaceLiquid(BlockGetter l,BlockPos p,BlockState s,Fluid f) {
         return kind==Kind.PRICKLE && !s.getValue(WATERLOGGED) && f==Fluids.WATER;
     }
     @Override public BlockState getStateForPlacement(BlockPlaceContext context) {
         var fluid=context.getLevel().getFluidState(context.getClickedPos());
         return defaultBlockState().setValue(WATERLOGGED,kind==Kind.PRICKLE && fluid.isSourceOfType(Fluids.WATER));
     }
-    @Override protected FluidState getFluidState(BlockState s) {
+    @Override public FluidState getFluidState(BlockState s) {
         return s.getValue(WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(s);
     }
-    @Override protected BlockState updateShape(BlockState s, Direction d, BlockState n, LevelAccessor l, BlockPos p, BlockPos q) {
+    @Override public BlockState updateShape(BlockState s, Direction d, BlockState n, LevelAccessor l, BlockPos p, BlockPos q) {
         if (s.getValue(WATERLOGGED)) l.scheduleTick(p,Fluids.WATER,Fluids.WATER.getTickDelay(l));
         return d == Direction.DOWN && !canSurvive(s,l,p) ? Blocks.AIR.defaultBlockState() : s;
     }
-    @Override protected boolean isRandomlyTicking(BlockState s) { return s.getValue(AGE) < 2; }
-    @Override protected void randomTick(BlockState s, ServerLevel l, BlockPos p, RandomSource random) {
+    @Override public boolean isRandomlyTicking(BlockState s) { return s.getValue(AGE) < 2; }
+    @Override public void randomTick(BlockState s, ServerLevel l, BlockPos p, RandomSource random) {
         l.setBlockAndUpdate(p, s.cycle(AGE));
     }
     @Override public BlockEntity newBlockEntity(BlockPos p, BlockState s) { return new Mycelium(p, s); }
@@ -88,12 +88,12 @@ public final class Cap extends Block implements EntityBlock, SimpleWaterloggedBl
         if (kind==Kind.HICCUP) Trails.of(l).add(l,p,player,root);
         else player.displayClientMessage(MagicDelirium.tr("hat.charged",getName()),true);
     }
-    @Override protected void onRemove(BlockState s,Level level,BlockPos p,BlockState next,boolean moving) {
+    @Override public void onRemove(BlockState s,Level level,BlockPos p,BlockState next,boolean moving) {
         if (kind==Kind.HICCUP && !next.is(this) && level instanceof ServerLevel l && l.getBlockEntity(p) instanceof Mycelium root && root.owner!=null)
             Trails.of(l).remove(root.owner,GlobalPos.of(l.dimension(),p));
         super.onRemove(s,level,p,next,moving);
     }
-    @Override protected InteractionResult useWithoutItem(BlockState s, Level l, BlockPos p, Player player, BlockHitResult hit) {
+    @Override public InteractionResult use(BlockState s, Level l, BlockPos p, Player player, InteractionHand hand, BlockHitResult hit) {
         if (kind==Kind.HICCUP && Hat.worn(player)==Kind.HICCUP) {
             if (player instanceof net.minecraft.server.level.ServerPlayer viewer) Trails.of(viewer.serverLevel()).show(viewer,p);
             return InteractionResult.sidedSuccess(l.isClientSide);
@@ -101,8 +101,8 @@ public final class Cap extends Block implements EntityBlock, SimpleWaterloggedBl
         if (!l.isClientSide) Mycelium.tell(player, p, kind, "touch");
         return InteractionResult.sidedSuccess(l.isClientSide);
     }
-    @Override public BlockState playerWillDestroy(Level l, BlockPos p, BlockState s, Player player) {
+    @Override public void playerWillDestroy(Level l, BlockPos p, BlockState s, Player player) {
         if (!l.isClientSide) Mycelium.tell(player, p, kind, "break");
-        return super.playerWillDestroy(l,p,s,player);
+        super.playerWillDestroy(l,p,s,player);
     }
 }

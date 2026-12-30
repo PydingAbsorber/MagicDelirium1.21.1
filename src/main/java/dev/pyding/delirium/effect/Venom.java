@@ -5,9 +5,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Enemy;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 
 import static dev.pyding.delirium.MagicDelirium.VENOM;
 
@@ -20,18 +20,18 @@ public final class Venom extends MobEffect {
     public static void register(IEventBus bus) { bus.addListener(EventPriority.LOWEST,Venom::spread); }
 
     public static int charges(LivingEntity e) {
-        var now=e.getEffect(VENOM);
+        var now=e.getEffect(VENOM.get());
         return now==null?0:now.getAmplifier()+1;
     }
     /** New charges join the old ones and start the time anew. */
     public static void add(LivingEntity e,int charges) {
-        if (e.isAlive()) e.addEffect(new MobEffectInstance(VENOM,TICKS,Math.min(CHARGES,charges(e)+charges)-1));
+        if (e.isAlive()) e.addEffect(new MobEffectInstance(VENOM.get(),TICKS,Math.min(CHARGES,charges(e)+charges)-1));
     }
 
     // The clock belongs to the victim: a refreshed effect must neither skip a beat nor strike twice.
-    @Override public boolean shouldApplyEffectTickThisTick(int duration,int amplifier) { return true; }
-    @Override public boolean applyEffectTick(LivingEntity e,int amplifier) {
-        if (e.tickCount%20!=0 || !(e.level() instanceof ServerLevel l)) return true;
+    @Override public boolean isDurationEffectTick(int duration,int amplifier) { return true; }
+    @Override public void applyEffectTick(LivingEntity e,int amplifier) {
+        if (e.tickCount%20!=0 || !(e.level() instanceof ServerLevel l)) return;
         int pause=e.invulnerableTime;
         float last=e.lastHurt;
         e.invulnerableTime=0;
@@ -39,7 +39,6 @@ public final class Venom extends MobEffect {
         e.invulnerableTime=pause;
         e.lastHurt=last;
         l.sendParticles(ParticleTypes.ITEM_SLIME,e.getX(),e.getY(.6),e.getZ(),1+amplifier/3,.2,.25,.2,.01);
-        return true;
     }
 
     private static void spread(LivingDeathEvent event) {

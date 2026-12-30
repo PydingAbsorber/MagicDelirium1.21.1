@@ -1,19 +1,49 @@
 plugins {
     id 'java'
-    id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
 }
 group = 'dev.pyding'
 version = '1.0.4'
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-neoForge {
-    version = '21.1.267'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
     runs {
-        client { client() }
-        server { server() }
+        configureEach {
+            workingDirectory project.file('run')
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            mods { magicdelirium { source sourceSets.main } }
+        }
+        client {}
+        server { args '--nogui' }
     }
-    mods { magicdelirium { sourceSet sourceSets.main } }
+}
+mixin {
+    add sourceSets.main, 'magicdelirium.refmap.json'
+    config 'magicdelirium.mixins.json'
+}
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://maven.blamejared.com'
+        content { includeGroup 'mezz.jei' }
+    }
+}
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-common-api:15.2.0.27')
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-forge-api:15.2.0.27')
+    runtimeOnly fg.deobf('mezz.jei:jei-1.20.1-forge:15.2.0.27')
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+jar {
+    manifest.attributes('MixinConfigs': 'magicdelirium.mixins.json')
+    finalizedBy 'reobfJar'
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
 
 tasks.register('checkResources') {
     def resources = file('src/main/resources')
@@ -52,16 +82,3 @@ tasks.register('checkResources') {
     }
 }
 check.dependsOn checkResources
-
-
-repositories {
-    maven {
-        url = 'https://maven.blamejared.com'
-        content { includeGroup 'mezz.jei' }
-    }
-}
-dependencies {
-    implementation 'mezz.jei:jei-1.21.1-neoforge:19.21.2.313'
-}
-
-

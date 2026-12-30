@@ -31,19 +31,16 @@ public final class KettleJei implements IModPlugin {
 
     @Override public ResourceLocation getPluginUid() { return id("jei"); }
     @Override public void registerItemSubtypes(ISubtypeRegistration registration) {
-        registration.registerSubtypeInterpreter(HAT.get(),new mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter<ItemStack>() {
-            @Override public Object getSubtypeData(ItemStack stack,mezz.jei.api.ingredients.subtypes.UidContext context) { return Hat.kind(stack); }
-            @Override public String getLegacyStringSubtypeInfo(ItemStack stack,mezz.jei.api.ingredients.subtypes.UidContext context) {
-                var kind=Hat.kind(stack);
-                return kind==null?"":kind.id();
-            }
+        registration.registerSubtypeInterpreter(HAT.get(),(stack,context) -> {
+            var kind=Hat.kind(stack);
+            return kind==null?mezz.jei.api.ingredients.subtypes.IIngredientSubtypeInterpreter.NONE:kind.id();
         });
     }
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
         registration.addRecipeCategories(new Category(registration.getJeiHelpers().getGuiHelper()));
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        registration.addRecipeCatalyst(POT.get(),TYPE);
+        registration.addRecipeCatalyst(new ItemStack(POT.get()),TYPE);
     }
     @Override public void registerRecipes(IRecipeRegistration registration) {
         var recipes=new ArrayList<Batch>();
@@ -57,8 +54,13 @@ public final class KettleJei implements IModPlugin {
     }
 
     private static final class Category implements IRecipeCategory<Batch> {
-        private final IDrawable icon;
-        Category(IGuiHelper gui) { icon=gui.createDrawableItemLike(POT.get()); }
+        private final IDrawable icon,background,slot;
+        Category(IGuiHelper gui) {
+            icon=gui.createDrawableItemStack(new ItemStack(POT.get()));
+            background=gui.createBlankDrawable(getWidth(),getHeight());
+            slot=gui.getSlotDrawable();
+        }
+        @Override public IDrawable getBackground() { return background; }
         @Override public RecipeType<Batch> getRecipeType() { return TYPE; }
         @Override public Component getTitle() { return POT.get().getName(); }
         @Override public int getWidth() { return 160; }
@@ -71,15 +73,15 @@ public final class KettleJei implements IModPlugin {
         }
 
         @Override public void setRecipe(IRecipeLayoutBuilder b,Batch batch,IFocusGroup focuses) {
-            b.addInputSlot(3,3).setStandardSlotBackground().addItemStack(new ItemStack(Items.WATER_BUCKET));
+            b.addSlot(RecipeIngredientRole.INPUT,3,3).setBackground(slot,-1,-1).addItemStack(new ItemStack(Items.WATER_BUCKET));
             if(batch.ritual!=null) {
                 for(int i=0;i<4;i++) input(b,i,new ItemStack(batch.ritual.ingredient(i)));
                 input(b,4,new ItemStack(batch.output));
-                b.addOutputSlot(138,30).setOutputSlotBackground().addItemStack(batch.ritual.apply(new ItemStack(batch.output)));
+                b.addSlot(RecipeIngredientRole.OUTPUT,138,30).setBackground(slot,-1,-1).addItemStack(batch.ritual.apply(new ItemStack(batch.output)));
                 return;
             }
             if(batch.output==HAT.get()) { hat(b,batch.potion); return; }
-            b.addOutputSlot(138,30).setOutputSlotBackground().addItemStack(new ItemStack(batch.output));
+            b.addSlot(RecipeIngredientRole.OUTPUT,138,30).setBackground(slot,-1,-1).addItemStack(new ItemStack(batch.output));
             var k=batch.potion;
             if(k==null) {
                 input(b,0,new ItemStack(Items.LEATHER,16));
@@ -90,21 +92,21 @@ public final class KettleJei implements IModPlugin {
                 for(int i=0;i<3;i++) {
                     var variants=new ArrayList<ItemStack>();
                     for(int n=0;n<kinds.length;n++) variants.add(new ItemStack(kinds[(n+i)%kinds.length].cap()));
-                    slots[i]=b.addInputSlot(47+22*i,30).setStandardSlotBackground().addItemStacks(variants);
+                    slots[i]=b.addSlot(RecipeIngredientRole.INPUT,47+22*i,30).setBackground(slot,-1,-1).addItemStacks(variants);
                 }
                 b.createFocusLink(slots);
             } else {
                 input(b,0,new ItemStack(k.cap()));
                 for(int i=0;i<k.ingredientCount();i++) {
-                    if(k.wool(i)) b.addInputSlot(25+22*i,30).setStandardSlotBackground().addIngredients(Ingredient.of(ItemTags.WOOL));
+                    if(k.wool(i)) b.addSlot(RecipeIngredientRole.INPUT,25+22*i,30).setBackground(slot,-1,-1).addIngredients(Ingredient.of(ItemTags.WOOL));
                     else input(b,i+1,new ItemStack(k.ingredient(i)));
                 }
-                b.addInputSlot(138,3).setStandardSlotBackground().addItemStack(new ItemStack(Items.GLASS_BOTTLE));
+                b.addSlot(RecipeIngredientRole.INPUT,138,3).setBackground(slot,-1,-1).addItemStack(new ItemStack(Items.GLASS_BOTTLE));
             }
         }
         private void hat(IRecipeLayoutBuilder b,Kind charm) {
             var plain=new ItemStack(HAT.get());
-            b.addOutputSlot(138,30).setOutputSlotBackground().addItemStack(charm==null?plain:Hat.infuse(plain,charm));
+            b.addSlot(RecipeIngredientRole.OUTPUT,138,30).setBackground(slot,-1,-1).addItemStack(charm==null?plain:Hat.infuse(plain,charm));
             if(charm!=null) {
                 input(b,0,plain);
                 input(b,1,new ItemStack(charm.cap(),Kettle.CHARM_CAPS));
@@ -114,11 +116,11 @@ public final class KettleJei implements IModPlugin {
             input(b,0,new ItemStack(Items.LEATHER_HELMET));
             input(b,1,new ItemStack(Items.RED_MUSHROOM_BLOCK,Kettle.HAT_BLOCKS));
             input(b,2,new ItemStack(Items.SLIME_BALL,Kettle.HAT_SLIME));
-            b.addInputSlot(69,30).setStandardSlotBackground().addItemStacks(
+            b.addSlot(RecipeIngredientRole.INPUT,69,30).setBackground(slot,-1,-1).addItemStacks(
                 Arrays.stream(Kind.values()).map(k->new ItemStack(k.cap(),Kettle.HAT_CAPS)).toList());
         }
         private void input(IRecipeLayoutBuilder b,int index,ItemStack stack) {
-            b.addInputSlot(3+22*index,30).setStandardSlotBackground().addItemStack(stack);
+            b.addSlot(RecipeIngredientRole.INPUT,3+22*index,30).setBackground(slot,-1,-1).addItemStack(stack);
         }
         @Override public void draw(Batch batch,IRecipeSlotsView slots,GuiGraphics g,double mouseX,double mouseY) {
             var font=Minecraft.getInstance().font;

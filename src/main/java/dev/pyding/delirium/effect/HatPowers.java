@@ -6,9 +6,6 @@ import dev.pyding.delirium.worldgen.Habitat;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.*;
@@ -21,15 +18,16 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.*;
-import net.neoforged.bus.api.*;
-import net.neoforged.neoforge.common.*;
-import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
-import net.neoforged.neoforge.event.entity.living.*;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.tick.*;
+import net.minecraftforge.eventbus.api.*;
+import net.minecraftforge.common.*;
+import net.minecraftforge.event.ItemAttributeModifierEvent;
+import net.minecraftforge.event.entity.living.*;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.TickEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -37,7 +35,8 @@ import static dev.pyding.delirium.MagicDelirium.*;
 public final class HatPowers {
     private static final String HEATED=ID+".heatAt", FED=ID+".fireAt", RUN=ID+".run", AIR=ID+".air", SHELL=ID+".shellAt", BLAST=ID+".blastAt",
         NAP=ID+".napAt", AIMED=ID+".aimed", KEPT=ID+".keptHat", ICED=ID+".icedAI";
-    private static final ResourceLocation WIND=id("hat_wind");
+    private static final UUID WIND=UUID.fromString("7d0a5c52-0f3e-4b57-9c11-2b8d6a4e9f01"),
+        STRETCH=UUID.fromString("7d0a5c52-0f3e-4b57-9c11-2b8d6a4e9f02"), STEP=UUID.fromString("7d0a5c52-0f3e-4b57-9c11-2b8d6a4e9f03");
     private static final int BLAST_RADIUS=2, MAX_HEAT=10;
     /** A run gains one percent of speed every tick and loses it three times as fast. */
     private static final int GUST=60, CALM=3;
@@ -46,11 +45,11 @@ public final class HatPowers {
     public static void register(IEventBus bus) {
         bus.addListener(HatPowers::attributes);
         bus.addListener(HatPowers::tick);
-        bus.addListener(HatPowers::thaw);
         bus.addListener(HatPowers::brittle);
         bus.addListener(EventPriority.LOW,HatPowers::incoming);
+        bus.addListener(EventPriority.LOW,HatPowers::cushion);
         bus.addListener(EventPriority.LOW,HatPowers::pay);
-        bus.addListener(HatPowers::damaged);
+        bus.addListener(EventPriority.LOWEST,HatPowers::damaged);
         bus.addListener(HatPowers::target);
         bus.addListener(HatPowers::seen);
         bus.addListener(HatPowers::digest);
@@ -67,23 +66,21 @@ public final class HatPowers {
     private static boolean boss(LivingEntity e) { return e.getType().is(Tags.EntityTypes.BOSSES); }
 
     private static void attributes(ItemAttributeModifierEvent event) {
-        switch (Hat.kind(event.getItemStack())) {
-            case SNOT -> {
-                var reach=new AttributeModifier(id("hat_reach"),2,AttributeModifier.Operation.ADD_VALUE);
-                event.addModifier(Attributes.BLOCK_INTERACTION_RANGE,reach,EquipmentSlotGroup.HEAD);
-                event.addModifier(Attributes.ENTITY_INTERACTION_RANGE,reach,EquipmentSlotGroup.HEAD);
-            }
-            case PUFF -> event.addModifier(Attributes.STEP_HEIGHT,new AttributeModifier(id("hat_step"),.4,
-                AttributeModifier.Operation.ADD_VALUE),EquipmentSlotGroup.HEAD);
-            case null, default -> {}
-        }
+        if (event.getSlotType()!=EquipmentSlot.HEAD) return;
+        var kind=Hat.kind(event.getItemStack());
+        if (kind==Kind.SNOT) {
+            var reach=new AttributeModifier(STRETCH,"hat_reach",2,AttributeModifier.Operation.ADDITION);
+            event.addModifier(ForgeMod.BLOCK_REACH.get(),reach);
+            event.addModifier(ForgeMod.ENTITY_REACH.get(),reach);
+        } else if (kind==Kind.PUFF)
+            event.addModifier(ForgeMod.STEP_HEIGHT_ADDITION.get(),new AttributeModifier(STEP,"hat_step",.4,AttributeModifier.Operation.ADDITION));
     }
 
     // ---- every tick
 
-    private static void tick(PlayerTickEvent.Post event) {
-        var p=event.getEntity();
-        if (!p.isAlive() || p.isSpectator()) return;
+    private static void tick(TickEvent.PlayerTickEvent event) {
+        var p=event.player;
+        if (event.phase!=TickEvent.Phase.END || !p.isAlive() || p.isSpectator()) return;
         // Both sides: the client moves its own player.
         aloft(p);
         Updraft.ride(p);
@@ -91,7 +88,8 @@ public final class HatPowers {
         Hat.eat(p);
         var kind=Hat.worn(p);
         run(p,kind==Kind.PUFF);
-        if (kind!=Kind.WICK && p.hasEffect(OVERHEAT)) p.removeEffect(OVERHEAT);
+        if (kind!=Kind.WICK && p.hasEffect(OVERHEAT.get())) p.removeEffect(OVERHEAT.get());
+        if (kind==null) return;
         switch (kind) {
             case SNOT -> pull(l,p);
             case WICK -> glow(l,p);
@@ -100,7 +98,7 @@ public final class HatPowers {
                 for (var mob:enemies(l,p.position(),24)) if (mob.getTarget()==p && calm(mob,p)) forget(mob);
             }
             case DOZE -> { if (p.tickCount%5==0) for (var mob:enemies(l,p.position(),24)) notice(l,mob,p); }
-            case null, default -> {}
+            default -> {}
         }
     }
 
@@ -109,20 +107,22 @@ public final class HatPowers {
         int time=data.getInt(RUN);
         if (!wind && time==0) return;
         boolean running=wind && p.isSprinting() && !p.isPassenger() && !p.isFallFlying() && !p.isSwimming();
-        boolean flying=wind && soars(p) && p.getKnownMovement().lengthSqr()>.01;
+        boolean flying=wind && soars(p) && dev.pyding.delirium.effect.Motion.of(p).lengthSqr()>.01;
         int next=!wind?0:running || flying?Math.min(GUST,time+1):Math.max(0,time-CALM);
         data.putInt(RUN,next);
         // The vanilla price of a sprint is 0.1 exhaustion per metre.
         if (running && !p.getAbilities().flying) {
             var food=p.getFoodData();
-            double step=Math.min(2,p.getKnownMovement().horizontalDistance());
+            double step=Math.min(2,dev.pyding.delirium.effect.Motion.of(p).horizontalDistance());
             food.setExhaustion((float)Math.max(0,food.getExhaustionLevel()-.1*step));
         }
         var speed=p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed==null) return;
         if (next==0) speed.removeModifier(WIND);
-        else if (next!=time || !speed.hasModifier(WIND)) speed.addOrUpdateTransientModifier(
-            new AttributeModifier(WIND,next/100.0,AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        else if (next!=time || speed.getModifier(WIND)==null) {
+            speed.removeModifier(WIND);
+            speed.addTransientModifier(new AttributeModifier(WIND,"hat_wind",next/100.0,AttributeModifier.Operation.MULTIPLY_TOTAL));
+        }
     }
 
     /** Counts ticks off the ground. Jetpacks and other gadgets never tell anyone that they fly. */
@@ -135,7 +135,7 @@ public final class HatPowers {
     }
     /** A jump ends sooner, and a fall is faster than this. */
     private static boolean hovers(Player p) {
-        return p.getPersistentData().getInt(AIR)>=20 && p.getKnownMovement().y>-.25;
+        return p.getPersistentData().getInt(AIR)>=20 && dev.pyding.delirium.effect.Motion.of(p).y>-.25;
     }
     private static boolean soars(Player p) {
         var mount=p.getVehicle();
@@ -149,7 +149,7 @@ public final class HatPowers {
         if (pilot==null || pilot.isSpectator() || pilot.isSwimming() || Hat.worn(pilot)!=Kind.PUFF || pilot.getRootVehicle()!=e || !soars(pilot)) return step;
         var wind=pilot.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(WIND);
         if (wind==null) return step;
-        double more=1+wind.amount();
+        double more=1+wind.getAmount();
         // Without wings only the way forward grows, so jumps and lifts keep their height.
         boolean wings=e!=pilot || pilot.getAbilities().flying || pilot.isFallFlying();
         return step.multiply(more,wings?more:1,more);
@@ -159,7 +159,7 @@ public final class HatPowers {
     public static boolean skims(LivingEntity e) {
         if (!(e instanceof Player p) || !p.isSprinting() || Hat.worn(p)!=Kind.PUFF) return false;
         var wind=p.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(WIND);
-        return wind!=null && wind.amount()>.59;
+        return wind!=null && wind.getAmount()>.59;
     }
 
     private static void pull(ServerLevel l,Player p) {
@@ -187,28 +187,29 @@ public final class HatPowers {
     // ---- being hurt
 
     /** Ice is brittle: whoever is frozen takes half as much again. */
-    private static void brittle(LivingIncomingDamageEvent event) {
-        if (event.getEntity().hasEffect(FROST) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY))
+    private static void brittle(LivingHurtEvent event) {
+        if (event.getEntity().hasEffect(FROST.get()) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY))
             event.setAmount(event.getAmount()*1.5f);
     }
-    private static void incoming(LivingIncomingDamageEvent event) {
+    private static void incoming(LivingAttackEvent event) {
         if (!(event.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel l)) return;
         var source=event.getSource();
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
-        switch (Hat.worn(p)) {
+        var kind=Hat.worn(p);
+        if (kind==null) return;
+        switch (kind) {
             case WICK -> {
                 int heat=heat(p);
                 if (heat==0 || !source.is(DamageTypes.IN_FIRE) && !source.is(DamageTypes.ON_FIRE)
-                    && !source.is(DamageTypes.CAMPFIRE) && !source.is(DamageTypes.HOT_FLOOR)) return;
+                    && !source.is(DamageTypes.HOT_FLOOR)) return;
                 event.setCanceled(true);
                 // Heat is the fuel: one level a second turns fire into one point of health.
                 var data=p.getPersistentData();
                 if (data.getLong(FED)>l.getGameTime()) return;
                 data.putLong(FED,l.getGameTime()+20);
                 p.heal(1);
-                heat(p,heat-1,p.getEffect(OVERHEAT).getDuration());
+                heat(p,heat-1,p.getEffect(OVERHEAT.get()).getDuration());
             }
-            case FUSE -> { if (source.is(DamageTypeTags.IS_EXPLOSION)) event.setAmount(event.getAmount()*.2f); }
             case CHILL -> {
                 var data=p.getPersistentData();
                 long now=l.getGameTime();
@@ -221,14 +222,19 @@ public final class HatPowers {
                 l.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.GLASS_BREAK,SoundSource.PLAYERS,1,1.4f);
                 if (source.getEntity() instanceof LivingEntity attacker && attacker!=p) freeze(attacker,60);
             }
-            case null, default -> {}
+            default -> {}
         }
+    }
+
+    private static void cushion(LivingHurtEvent event) {
+        if (event.getSource().is(DamageTypeTags.IS_EXPLOSION) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+            && event.getEntity() instanceof Player p && Hat.worn(p)==Kind.FUSE) event.setAmount(event.getAmount()*.2f);
     }
 
     public static void freeze(LivingEntity e,int ticks) {
         if (boss(e)) return;
-        Mycelium.effect(e,FROST,ticks,0);
-        if (!e.hasEffect(FROST)) return;
+        Mycelium.effect(e,FROST.get(),ticks,0);
+        if (!e.hasEffect(FROST.get())) return;
         Mycelium.effect(e,MobEffects.MOVEMENT_SLOWDOWN,ticks,9);
         e.setTicksFrozen(Math.max(e.getTicksFrozen(),e.getTicksRequiredToFreeze()+ticks));
         if (e instanceof Mob mob && !mob.isNoAi()) {
@@ -238,24 +244,24 @@ public final class HatPowers {
     }
     /** Woken while frozen: the ice now decides when the mob moves again. */
     static void keepFrozen(LivingEntity e) { e.getPersistentData().putBoolean(ICED,true); }
-    private static void thaw(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide || !mob.isNoAi() || mob.hasEffect(FROST)
-            || !mob.getPersistentData().getBoolean(ICED) || mob.hasEffect(SLEEP)) return;
+    static void thaw(LivingEntity e) {
+        if (!(e instanceof Mob mob) || mob.level().isClientSide || !mob.isNoAi() || mob.hasEffect(FROST.get())
+            || !mob.getPersistentData().getBoolean(ICED) || mob.hasEffect(SLEEP.get())) return;
         mob.getPersistentData().remove(ICED);
         mob.setNoAi(false);
     }
 
     /** A greedy hat pays for up to half of a blow: one nugget for two points of damage. */
-    private static void pay(LivingDamageEvent.Pre event) {
+    private static void pay(LivingDamageEvent event) {
         if (!(event.getEntity() instanceof Player p) || p.level().isClientSide || Hat.worn(p)!=Kind.MINT
             || p.getAbilities().instabuild || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
-        float half=event.getNewDamage()/2;
+        float half=event.getAmount()/2;
         if (half<=0) return;
         // Even a scratch costs a whole nugget, otherwise most blows would pass for free.
         int price=spend(p,(int)Math.min(4096,Math.ceil(half/2-1e-4)));
         if (price==0) return;
         float saved=Math.min(half,2*price);
-        event.setNewDamage(event.getNewDamage()-saved);
+        event.setAmount(event.getAmount()-saved);
         p.level().playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.CHAIN_BREAK,SoundSource.PLAYERS,.8f,1.6f);
         ((ServerLevel)p.level()).sendParticles(Flourish.motes.get(Kind.MINT).get(),p.getX(),p.getY()+1,p.getZ(),12,.4,.6,.4,.05);
     }
@@ -290,32 +296,34 @@ public final class HatPowers {
         return Math.min(100,chance[0]);
     }
 
-    private static void damaged(LivingDamageEvent.Post event) {
+    private static void damaged(LivingDamageEvent event) {
         var source=event.getSource();
         // Only real swings count. Waves and potions must not feed themselves.
-        if (event.getNewDamage()<=0 || !(event.getEntity().level() instanceof ServerLevel l) || !source.is(DamageTypeTags.IS_PLAYER_ATTACK)
+        if (event.getAmount()<=0 || !(event.getEntity().level() instanceof ServerLevel l) || !source.is(DamageTypes.PLAYER_ATTACK)
             || !(source.getDirectEntity() instanceof Player p) || event.getEntity()==p) return;
         var victim=event.getEntity();
-        switch (Hat.worn(p)) {
+        var kind=Hat.worn(p);
+        if (kind==null) return;
+        switch (kind) {
             case WICK -> stoke(l,p,victim);
             case PRICKLE -> {
                 var dose=Hat.dose(p.getItemBySlot(EquipmentSlot.HEAD));
-                if (dose.isEmpty() || !victim.isAlive() || l.random.nextInt(100)>=infect(l,p)) return;
+                if (dose.isEmpty() || victim.getHealth()<=event.getAmount() || l.random.nextInt(100)>=infect(l,p)) return;
                 Spores.dose(l,p.position(),p,dose,victim);
                 l.playSound(null,victim.getX(),victim.getY(),victim.getZ(),SoundEvents.SPLASH_POTION_BREAK,SoundSource.PLAYERS,.6f,1.3f);
             }
-            case null, default -> {}
+            default -> {}
         }
     }
 
     /** Heat lives in the level of the effect: one level per blow, and all of it fades 10 seconds after the last one. */
     private static int heat(Player p) {
-        var effect=p.getEffect(OVERHEAT);
+        var effect=p.getEffect(OVERHEAT.get());
         return effect==null?0:effect.getAmplifier()+1;
     }
     private static void heat(Player p,int heat,int ticks) {
-        p.removeEffect(OVERHEAT);
-        if (heat>0 && ticks>0) p.addEffect(new MobEffectInstance(OVERHEAT,ticks,heat-1,false,false,true));
+        p.removeEffect(OVERHEAT.get());
+        if (heat>0 && ticks>0) p.addEffect(new MobEffectInstance(OVERHEAT.get(),ticks,heat-1,false,false,true));
     }
 
     private static void stoke(ServerLevel l,Player p,LivingEntity victim) {
@@ -337,10 +345,10 @@ public final class HatPowers {
             l.sendParticles(ParticleTypes.FLAME,at.x,at.y-.4,at.z,8,.12*i,.15,.12*i,.02);
         }
         l.playSound(null,p.getX(),p.getY(),p.getZ(),SoundEvents.BLAZE_SHOOT,SoundSource.PLAYERS,.8f,1);
-        victim.igniteForSeconds(5);
+        victim.setSecondsOnFire(5);
         for (var mob:enemies(l,from,5)) {
             if (mob==victim || mob.getBoundingBox().getCenter().subtract(from).normalize().dot(look)<.6 || !p.hasLineOfSight(mob)) continue;
-            mob.igniteForSeconds(5);
+            mob.setSecondsOnFire(5);
             mob.hurt(l.damageSources().indirectMagic(p,p),10);
         }
     }
@@ -349,7 +357,7 @@ public final class HatPowers {
 
     /** The dead leave their own alone until struck. */
     private static boolean calm(LivingEntity mob,Player p) {
-        return mob.getType().is(EntityTypeTags.UNDEAD) && !boss(mob) && mob.getLastHurtByMob()!=p;
+        return mob.getMobType()==MobType.UNDEAD && !boss(mob) && mob.getLastHurtByMob()!=p;
     }
     private static void forget(Mob mob) {
         mob.setTarget(null);
@@ -375,14 +383,16 @@ public final class HatPowers {
         }
     }
     private static void target(LivingChangeTargetEvent event) {
-        if (!(event.getEntity() instanceof Mob mob) || !(event.getNewAboutToBeSetTarget() instanceof Player p)
+        if (!(event.getEntity() instanceof Mob mob) || !(event.getNewTarget() instanceof Player p)
             || !(mob.level() instanceof ServerLevel l)) return;
-        switch (Hat.worn(p)) {
+        var kind=Hat.worn(p);
+        if (kind==null) return;
+        switch (kind) {
             case ZOMBIUM -> { if (calm(mob,p)) event.setCanceled(true); }
             case DOZE -> {
                 if (mob instanceof Enemy && mob.getTarget()!=p && drowse(l,mob)) event.setCanceled(true);
             }
-            case null, default -> {}
+            default -> {}
         }
     }
     private static void seen(LivingEvent.LivingVisibilityEvent event) {
@@ -393,20 +403,20 @@ public final class HatPowers {
 
     private static boolean spoiled(ItemStack stack,LivingEntity eater) {
         var food=stack.getFoodProperties(eater);
-        return food!=null && food.effects().stream().anyMatch(e -> e.effect().getEffect().value().getCategory()==MobEffectCategory.HARMFUL);
+        return food!=null && food.getEffects().stream().anyMatch(e -> e.getFirst().getEffect().getCategory()==MobEffectCategory.HARMFUL);
     }
     private static void digest(MobEffectEvent.Applicable event) {
         // The food hands out its effects on the very last tick of eating.
         if (event.getEntity() instanceof Player p && Hat.worn(p)==Kind.ZOMBIUM && p.isUsingItem() && p.getUseItemRemainingTicks()<=0
-            && event.getEffectInstance().getEffect().value().getCategory()==MobEffectCategory.HARMFUL && spoiled(p.getUseItem(),p))
-            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+            && event.getEffectInstance().getEffect().getCategory()==MobEffectCategory.HARMFUL && spoiled(p.getUseItem(),p))
+            event.setResult(Event.Result.DENY);
     }
     private static void eaten(LivingEntityUseItemEvent.Finish event) {
         if (!(event.getEntity() instanceof Player p) || p.level().isClientSide || Hat.worn(p)!=Kind.ZOMBIUM || !spoiled(event.getItem(),p)) return;
         var had=event.getItem().getFoodProperties(p);
         var food=p.getFoodData();
-        food.setFoodLevel(Math.min(20,food.getFoodLevel()+Math.max(0,8-had.nutrition())));
-        food.setSaturation(Math.min(food.getFoodLevel(),food.getSaturationLevel()+Math.max(0,12.8f-had.saturation())));
+        food.setFoodLevel(Math.min(20,food.getFoodLevel()+Math.max(0,8-had.getNutrition())));
+        food.setSaturation(Math.min(food.getFoodLevel(),food.getSaturationLevel()+Math.max(0,12.8f-had.getNutrition()*had.getSaturationModifier()*2)));
     }
 
     // ---- mining
@@ -414,7 +424,7 @@ public final class HatPowers {
     private static void mine(BlockEvent.BreakEvent event) {
         if (blasting || event.isCanceled() || !(event.getPlayer() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel l)
             || Hat.worn(p)!=Kind.FUSE || !event.getState().is(Tags.Blocks.ORES) || p.getAbilities().instabuild
-            || !p.hasCorrectToolForDrops(event.getState(),l,event.getPos())) return;
+            || !p.hasCorrectToolForDrops(event.getState())) return;
         var data=p.getPersistentData();
         if (data.getLong(BLAST)>l.getGameTime()) return;
         data.putLong(BLAST,l.getGameTime()+60);
@@ -436,21 +446,21 @@ public final class HatPowers {
             var state=l.getBlockState(at);
             // Fluids stay, and so does anything with contents, unbreakable or too hard for this pickaxe.
             if (state.isAir() || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock || state.hasBlockEntity()
-                || state.getDestroySpeed(l,at)<0 || !p.hasCorrectToolForDrops(state,l,at)
-                || CommonHooks.fireBlockBreak(l,p.gameMode.getGameModeForPlayer(),p,at,state).isCanceled()) continue;
+                || state.getDestroySpeed(l,at)<0 || !p.hasCorrectToolForDrops(state)
+                || ForgeHooks.onBlockBreakEvent(l,p.gameMode.getGameModeForPlayer(),p,at)==-1) continue;
             var used=Dreams.lucky(p,state,tool);
             if (used==null) used=tool;
             for (var stack:Block.getDrops(state,l,at,null,p,used)) merge(loot,stack);
-            xp+=state.getExpDrop(l,at,null,p,used);
+            xp+=state.getExpDrop(l,l.random,at,used.getEnchantmentLevel(Enchantments.BLOCK_FORTUNE),used.getEnchantmentLevel(Enchantments.SILK_TOUCH));
             l.setBlock(at,state.getFluidState().createLegacyBlock(),Block.UPDATE_ALL);
         }
         for (var stack:loot) Block.popResource(l,center,stack);
         if (xp>0) net.minecraft.world.entity.ExperienceOrb.award(l,center.getCenter(),xp);
         l.sendParticles(ParticleTypes.EXPLOSION_EMITTER,center.getX()+.5,center.getY()+.5,center.getZ()+.5,1,0,0,0,0);
-        l.playSound(null,center,SoundEvents.GENERIC_EXPLODE.value(),SoundSource.PLAYERS,1,1);
+        l.playSound(null,center,SoundEvents.GENERIC_EXPLODE,SoundSource.PLAYERS,1,1);
     }
     private static void merge(List<ItemStack> loot,ItemStack add) {
-        for (var stack:loot) if (ItemStack.isSameItemSameComponents(stack,add)) {
+        for (var stack:loot) if (ItemStack.isSameItemSameTags(stack,add)) {
             int move=Math.min(add.getCount(),stack.getMaxStackSize()-stack.getCount());
             stack.grow(move);
             add.shrink(move);
@@ -468,7 +478,7 @@ public final class HatPowers {
             var stack=it.next().getItem();
             if (Hat.kind(stack)!=Kind.SNOT) continue;
             var root=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
-            root.put(KEPT,stack.save(p.registryAccess()));
+            root.put(KEPT,stack.save(new net.minecraft.nbt.CompoundTag()));
             p.getPersistentData().put(Player.PERSISTED_NBT_TAG,root);
             it.remove();
             return;
@@ -478,7 +488,7 @@ public final class HatPowers {
         var p=event.getEntity();
         var root=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         if (!root.contains(KEPT)) return;
-        var hat=ItemStack.parseOptional(p.registryAccess(),root.getCompound(KEPT));
+        var hat=ItemStack.of(root.getCompound(KEPT));
         root.remove(KEPT);
         p.getPersistentData().put(Player.PERSISTED_NBT_TAG,root);
         if (hat.isEmpty() || p.getInventory().contains(hat)) return;

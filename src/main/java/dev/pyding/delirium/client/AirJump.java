@@ -2,11 +2,10 @@ package dev.pyding.delirium.client;
 
 import dev.pyding.delirium.network.Lift;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -20,12 +19,12 @@ public final class AirJump {
         boolean pressed=event.getInput().jumping;
         boolean tap=pressed && !held;
         held=pressed;
-        if (p.onGround() || p.tickCount<2 || !p.hasEffect(SECOND_WIND) || p.hasEffect(SLEEP)
+        if (p.onGround() || p.tickCount<2 || !p.hasEffect(SECOND_WIND.get()) || p.hasEffect(SLEEP.get())
                 || p.isPassenger() || p.isInWaterOrBubble() || p.isInLava() || p.getAbilities().flying) {
             pending=0;
         } else if (pending>0) {
             if (tap || --pending==0) {
-                PacketDistributor.sendToServer(new Lift(tap));
+                dev.pyding.delirium.network.Packets.CHANNEL.sendToServer(new Lift(tap));
                 pending=0;
             }
         } else if (tap) pending=4;

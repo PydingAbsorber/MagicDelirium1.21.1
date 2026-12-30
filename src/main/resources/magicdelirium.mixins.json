@@ -1,13 +1,20 @@
 {
   "required": true,
+  "minVersion": "0.8.5",
   "package": "dev.pyding.delirium.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "magicdelirium.refmap.json",
   "mixins": [
-    "GogglesMixin",
+    "HarvestMixin",
     "MushroomIngredientMixin",
+    "QuietNightMixin",
+    "ServerPulseMixin",
     "SuspiciousStewMixin",
     "TailwindMixin",
     "WaterRunnerMixin"
+  ],
+  "client": [
+    "ClientPulseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

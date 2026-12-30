@@ -1,18 +1,20 @@
 modLoader="javafml"
-loaderVersion="[4,)"
+loaderVersion="[47,)"
 license="All Rights Reserved"
 [[mods]]
 modId="magicdelirium"
 version="1.0.4"
 displayName="Magic Delirium"
 [[dependencies.magicdelirium]]
-modId="neoforge"
-type="required"
-versionRange="[21.1.267,)"
+modId="forge"
+mandatory=true
+ordering="NONE"
+side="BOTH"
+versionRange="[47.4.0,)"
 [[dependencies.magicdelirium]]
 modId="minecraft"
-type="required"
-versionRange="[1.21.1]"
+mandatory=true
+ordering="NONE"
+side="BOTH"
+versionRange="[1.20.1]"
 
-[[mixins]]
-config="magicdelirium.mixins.json"

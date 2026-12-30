@@ -1,233 +1,68 @@
 {
   "values": [
-    "#c:is_floral",
-    "#c:is_flower_forest",
+    "minecraft:flower_forest",
+    "minecraft:sunflower_plains",
+    "minecraft:cherry_grove",
+    "minecraft:meadow",
+    {"id": "#forge:is_floral", "required": false},
     "minecraft:lush_caves",
     "minecraft:deep_dark",
     "#magicdelirium:fungal",
-    {
-      "id": "biomesoplenty:lavender_field",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:snowblossom_grove",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:orchard",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:pasture",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:jacaranda_glade",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:glowing_grotto",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:origin_valley",
-      "required": false
-    },
-    {
-      "id": "terralith:lavender_forest",
-      "required": false
-    },
-    {
-      "id": "terralith:lavender_valley",
-      "required": false
-    },
-    {
-      "id": "terralith:blooming_valley",
-      "required": false
-    },
-    {
-      "id": "terralith:blooming_plateau",
-      "required": false
-    },
-    {
-      "id": "terralith:sakura_grove",
-      "required": false
-    },
-    {
-      "id": "terralith:sakura_valley",
-      "required": false
-    },
-    {
-      "id": "terralith:lush_valley",
-      "required": false
-    },
-    {
-      "id": "terralith:moonlight_grove",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:flower_fields",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:poppy_fields",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:clover_plains",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:magnolia_woodland",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:hyacinth_deeps",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:rocky_meadow",
-      "required": false
-    },
-    {
-      "id": "regions_unexplored:orchard",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:lavender_fields",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:carnation_fields",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:heather_fields",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:marigold_meadows",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:wisteria_forest",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:floral_ridges",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:flowering_shrubland",
-      "required": false
-    },
-    {
-      "id": "natures_spirit:blooming_sugi_forest",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:allium_shrubland",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:amaranth_grassland",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:rose_fields",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:sakura_grove",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:coconino_meadow",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:orchard",
-      "required": false
-    },
-    {
-      "id": "atmospheric:laurel_forest",
-      "required": false
-    },
-    {
-      "id": "environmental:blossom_woods",
-      "required": false
-    },
-    {
-      "id": "environmental:blossom_valleys",
-      "required": false
-    },
-    {
-      "id": "twilightforest:clearing",
-      "required": false
-    },
-    {
-      "id": "twilightforest:firefly_forest",
-      "required": false
-    },
-    {
-      "id": "undergarden:wigglewood_forest",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:glimmer_scrubland",
-      "required": false
-    },
-    {
-      "id": "betterend:lush_aurora_cave",
-      "required": false
-    },
-    {
-      "id": "betterend:lush_smaragdant_cave",
-      "required": false
-    },
-    {
-      "id": "betterend:jade_cave",
-      "required": false
-    },
-    {
-      "id": "deep_aether:aerlavender_fields",
-      "required": false
-    },
-    {
-      "id": "deep_aether:luminescent_forest",
-      "required": false
-    },
-    {
-      "id": "the_bumblezone:floral_meadow",
-      "required": false
-    },
-    {
-      "id": "the_bumblezone:pollinated_fields",
-      "required": false
-    },
-    {
-      "id": "the_bumblezone:pollinated_pillar",
-      "required": false
-    },
-    {
-      "id": "the_bumblezone:hive_wall",
-      "required": false
-    },
-    {
-      "id": "the_bumblezone:hive_pillar",
-      "required": false
-    },
-    {
-      "id": "alexscaves:candy_cavity",
-      "required": false
-    },
-    {
-      "id": "ars_elemental:flourishing_forest",
-      "required": false
-    },
-    {
-      "id": "spectrum:crystal_gardens",
-      "required": false
-    }
+    {"id": "biomesoplenty:lavender_field", "required": false},
+    {"id": "biomesoplenty:snowblossom_grove", "required": false},
+    {"id": "biomesoplenty:orchard", "required": false},
+    {"id": "biomesoplenty:pasture", "required": false},
+    {"id": "biomesoplenty:jacaranda_glade", "required": false},
+    {"id": "biomesoplenty:glowing_grotto", "required": false},
+    {"id": "biomesoplenty:origin_valley", "required": false},
+    {"id": "terralith:lavender_forest", "required": false},
+    {"id": "terralith:lavender_valley", "required": false},
+    {"id": "terralith:blooming_valley", "required": false},
+    {"id": "terralith:blooming_plateau", "required": false},
+    {"id": "terralith:sakura_grove", "required": false},
+    {"id": "terralith:sakura_valley", "required": false},
+    {"id": "terralith:lush_valley", "required": false},
+    {"id": "terralith:moonlight_grove", "required": false},
+    {"id": "regions_unexplored:flower_fields", "required": false},
+    {"id": "regions_unexplored:poppy_fields", "required": false},
+    {"id": "regions_unexplored:clover_plains", "required": false},
+    {"id": "regions_unexplored:magnolia_woodland", "required": false},
+    {"id": "regions_unexplored:hyacinth_deeps", "required": false},
+    {"id": "regions_unexplored:rocky_meadow", "required": false},
+    {"id": "regions_unexplored:orchard", "required": false},
+    {"id": "natures_spirit:lavender_fields", "required": false},
+    {"id": "natures_spirit:carnation_fields", "required": false},
+    {"id": "natures_spirit:heather_fields", "required": false},
+    {"id": "natures_spirit:marigold_meadows", "required": false},
+    {"id": "natures_spirit:wisteria_forest", "required": false},
+    {"id": "natures_spirit:floral_ridges", "required": false},
+    {"id": "natures_spirit:flowering_shrubland", "required": false},
+    {"id": "natures_spirit:blooming_sugi_forest", "required": false},
+    {"id": "biomeswevegone:allium_shrubland", "required": false},
+    {"id": "biomeswevegone:amaranth_grassland", "required": false},
+    {"id": "biomeswevegone:rose_fields", "required": false},
+    {"id": "biomeswevegone:sakura_grove", "required": false},
+    {"id": "biomeswevegone:coconino_meadow", "required": false},
+    {"id": "biomeswevegone:orchard", "required": false},
+    {"id": "atmospheric:laurel_forest", "required": false},
+    {"id": "environmental:blossom_woods", "required": false},
+    {"id": "environmental:blossom_valleys", "required": false},
+    {"id": "twilightforest:clearing", "required": false},
+    {"id": "twilightforest:firefly_forest", "required": false},
+    {"id": "undergarden:wigglewood_forest", "required": false},
+    {"id": "eternal_starlight:glimmer_scrubland", "required": false},
+    {"id": "betterend:lush_aurora_cave", "required": false},
+    {"id": "betterend:lush_smaragdant_cave", "required": false},
+    {"id": "betterend:jade_cave", "required": false},
+    {"id": "deep_aether:aerlavender_fields", "required": false},
+    {"id": "deep_aether:luminescent_forest", "required": false},
+    {"id": "the_bumblezone:floral_meadow", "required": false},
+    {"id": "the_bumblezone:pollinated_fields", "required": false},
+    {"id": "the_bumblezone:pollinated_pillar", "required": false},
+    {"id": "the_bumblezone:hive_wall", "required": false},
+    {"id": "the_bumblezone:hive_pillar", "required": false},
+    {"id": "alexscaves:candy_cavity", "required": false},
+    {"id": "ars_elemental:flourishing_forest", "required": false},
+    {"id": "spectrum:crystal_gardens", "required": false}
   ]
 }

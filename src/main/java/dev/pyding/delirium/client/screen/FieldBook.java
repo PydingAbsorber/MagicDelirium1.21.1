@@ -15,11 +15,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
-import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 
 import static dev.pyding.delirium.MagicDelirium.*;
 
@@ -28,17 +28,17 @@ public final class FieldBook extends Screen {
 
     @SubscribeEvent public static void hideDreamer(RenderPlayerEvent.Pre event) {
         var player=event.getEntity();
-        if ((player.hasEffect(DREAM) || player.hasData(COAT) && (player.getData(COAT)&4)!=0) && player.isShiftKeyDown()) event.setCanceled(true);
+        if ((player.hasEffect(DREAM.get()) || (COAT.getOrDefault(player,0)&4)!=0) && player.isShiftKeyDown()) event.setCanceled(true);
     }
 
     @SubscribeEvent public static void confuse(MovementInputUpdateEvent e) {
-        if (e.getEntity().hasEffect(SLEEP)) {
+        if (e.getEntity().hasEffect(SLEEP.get())) {
             var input=e.getInput();
             input.leftImpulse=input.forwardImpulse=0;
             input.up=input.down=input.left=input.right=input.jumping=input.shiftKeyDown=false;
             return;
         }
-        if (e.getEntity().hasEffect(TWIST)) {
+        if (e.getEntity().hasEffect(TWIST.get())) {
             var in=e.getInput();
             in.forwardImpulse*=-1;
             in.leftImpulse*=-1;
@@ -81,6 +81,7 @@ public final class FieldBook extends Screen {
         return (int)((coordinate-size*.5)/scale+canvas*.5);
     }
     @Override public void render(GuiGraphics g,int x,int y,float delta) {
+        renderBackground(g);
         super.render(g,x,y,delta);
         mx=local(x,width,W);
         my=local(y,height,H);
@@ -396,7 +397,7 @@ public final class FieldBook extends Screen {
         else return false;
         return true;
     }
-    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical) {
+    @Override public boolean mouseScrolled(double x,double y,double vertical) {
         if(view!=null) { view.scroll(vertical); return true; }
         if (vertical!=0) turn(vertical<0?1:-1);
         return true;

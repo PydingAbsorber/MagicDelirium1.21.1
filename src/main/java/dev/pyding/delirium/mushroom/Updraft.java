@@ -16,7 +16,7 @@ public final class Updraft {
     private static final int TAILWIND_TICKS=1200;
 
     public static void ride(Player p) {
-        if (p.getAbilities().flying || p.isPassenger() || p.isInWaterOrBubble() || p.isInLava() || p.isSleeping() || p.hasEffect(SLEEP)) return;
+        if (p.getAbilities().flying || p.isPassenger() || p.isInWaterOrBubble() || p.isInLava() || p.isSleeping() || p.hasEffect(SLEEP.get())) return;
         if (p.isFallFlying()) {
             if (p.level() instanceof ServerLevel l && p.tickCount%2==0) load(l,p);
             glide(p);
@@ -55,7 +55,7 @@ public final class Updraft {
 
     /** The same push as a firework rocket gives. Sneaking folds the wind away for a slow landing. */
     private static void glide(Player p) {
-        if (!p.hasEffect(TAILWIND) || p.isShiftKeyDown()) return;
+        if (!p.hasEffect(TAILWIND.get()) || p.isShiftKeyDown()) return;
         var look=p.getLookAngle();
         var v=p.getDeltaMovement();
         p.setDeltaMovement(v.add(look.scale(.1)).add(look.scale(1.5).subtract(v).scale(.5)));
@@ -64,14 +64,14 @@ public final class Updraft {
     }
 
     private static void load(ServerLevel l,Player p) {
-        var wind=p.getEffect(TAILWIND);
+        var wind=p.getEffect(TAILWIND.get());
         if (wind!=null && wind.getDuration()>TAILWIND_TICKS-20) return;
         for (var root:Habitat.around(l,p.blockPosition(),HEIGHT+WAKE)) {
             var at=root.getBlockPos();
             double dx=p.getX()-at.getX()-.5,dz=p.getZ()-at.getZ()-.5,dy=p.getY()-at.getY();
             if (!root.getBlockState().is(Kind.PUFF.cap()) || root.getBlockState().getValue(Cap.AGE)<2 || !root.boosted() || !root.friend(p)
                 || dx*dx+dz*dz>WAKE*WAKE || dy<-3 || dy>HEIGHT) continue;
-            p.addEffect(new MobEffectInstance(TAILWIND,TAILWIND_TICKS));
+            p.addEffect(new MobEffectInstance(TAILWIND.get(),TAILWIND_TICKS));
             if (wind==null) Flourish.echo(p,Kind.PUFF,.6f);
             return;
         }

@@ -1,184 +1,53 @@
 {
   "values": [
-    "#c:is_end",
-    "#c:is_magical",
+    "#minecraft:is_end",
+    {"id": "#forge:is_end", "required": false},
+    {"id": "#forge:is_magical", "required": false},
     "minecraft:warped_forest",
     "#magicdelirium:fungal",
-    {
-      "id": "biomesoplenty:end_corruption",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:end_reef",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:end_wilds",
-      "required": false
-    },
-    {
-      "id": "biomesoplenty:mystic_grove",
-      "required": false
-    },
-    {
-      "id": "terralith:moonlight_grove",
-      "required": false
-    },
-    {
-      "id": "terralith:moonlight_valley",
-      "required": false
-    },
-    {
-      "id": "terralith:warped_mesa",
-      "required": false
-    },
-    {
-      "id": "terralith:mirage_isles",
-      "required": false
-    },
-    {
-      "id": "terralith:amethyst_canyon",
-      "required": false
-    },
-    {
-      "id": "biomeswevegone:enchanted_tangle",
-      "required": false
-    },
-    {
-      "id": "twilightforest:enchanted_forest",
-      "required": false
-    },
-    {
-      "id": "twilightforest:final_plateau",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:starlight_forest",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:starlight_dense_forest",
-      "required": false
-    },
-    {
-      "id": "eternal_starlight:ether_river",
-      "required": false
-    },
-    {
-      "id": "betternether:old_warped_woods",
-      "required": false
-    },
-    {
-      "id": "betterend:chorus_forest",
-      "required": false
-    },
-    {
-      "id": "betterend:amber_land",
-      "required": false
-    },
-    {
-      "id": "betterend:blossoming_spires",
-      "required": false
-    },
-    {
-      "id": "betterend:crystal_mountains",
-      "required": false
-    },
-    {
-      "id": "betterend:dust_wastelands",
-      "required": false
-    },
-    {
-      "id": "betterend:glowing_grasslands",
-      "required": false
-    },
-    {
-      "id": "betterend:lantern_woods",
-      "required": false
-    },
-    {
-      "id": "betterend:neon_oasis",
-      "required": false
-    },
-    {
-      "id": "betterend:painted_mountains",
-      "required": false
-    },
-    {
-      "id": "betterend:sulphur_springs",
-      "required": false
-    },
-    {
-      "id": "betterend:umbra_valley",
-      "required": false
-    },
-    {
-      "id": "betterend:empty_end_cave",
-      "required": false
-    },
-    {
-      "id": "enderscape:celestial_grove",
-      "required": false
-    },
-    {
-      "id": "enderscape:corrupt_barrens",
-      "required": false
-    },
-    {
-      "id": "enderscape:magnia_crags",
-      "required": false
-    },
-    {
-      "id": "enderscape:veiled_woodlands",
-      "required": false
-    },
-    {
-      "id": "enderscape:void_depths",
-      "required": false
-    },
-    {
-      "id": "enderscape:void_skies",
-      "required": false
-    },
-    {
-      "id": "enderscape:void_sky_islands",
-      "required": false
-    },
-    {
-      "id": "nullscape:crystal_peaks",
-      "required": false
-    },
-    {
-      "id": "nullscape:shadowlands",
-      "required": false
-    },
-    {
-      "id": "nullscape:void_barrens",
-      "required": false
-    },
-    {
-      "id": "incendium:inverted_forest",
-      "required": false
-    },
-    {
-      "id": "ars_nouveau:archwood_forest",
-      "required": false
-    },
-    {
-      "id": "thaumaturge:magical_forest",
-      "required": false
-    },
-    {
-      "id": "thaumaturge:magical_forest_caves",
-      "required": false
-    },
-    {
-      "id": "thaumaturge:eldritch",
-      "required": false
-    },
-    {
-      "id": "jamd:end",
-      "required": false
-    }
+    {"id": "biomesoplenty:end_corruption", "required": false},
+    {"id": "biomesoplenty:end_reef", "required": false},
+    {"id": "biomesoplenty:end_wilds", "required": false},
+    {"id": "biomesoplenty:mystic_grove", "required": false},
+    {"id": "terralith:moonlight_grove", "required": false},
+    {"id": "terralith:moonlight_valley", "required": false},
+    {"id": "terralith:warped_mesa", "required": false},
+    {"id": "terralith:mirage_isles", "required": false},
+    {"id": "terralith:amethyst_canyon", "required": false},
+    {"id": "biomeswevegone:enchanted_tangle", "required": false},
+    {"id": "twilightforest:enchanted_forest", "required": false},
+    {"id": "twilightforest:final_plateau", "required": false},
+    {"id": "eternal_starlight:starlight_forest", "required": false},
+    {"id": "eternal_starlight:starlight_dense_forest", "required": false},
+    {"id": "eternal_starlight:ether_river", "required": false},
+    {"id": "betternether:old_warped_woods", "required": false},
+    {"id": "betterend:chorus_forest", "required": false},
+    {"id": "betterend:amber_land", "required": false},
+    {"id": "betterend:blossoming_spires", "required": false},
+    {"id": "betterend:crystal_mountains", "required": false},
+    {"id": "betterend:dust_wastelands", "required": false},
+    {"id": "betterend:glowing_grasslands", "required": false},
+    {"id": "betterend:lantern_woods", "required": false},
+    {"id": "betterend:neon_oasis", "required": false},
+    {"id": "betterend:painted_mountains", "required": false},
+    {"id": "betterend:sulphur_springs", "required": false},
+    {"id": "betterend:umbra_valley", "required": false},
+    {"id": "betterend:empty_end_cave", "required": false},
+    {"id": "enderscape:celestial_grove", "required": false},
+    {"id": "enderscape:corrupt_barrens", "required": false},
+    {"id": "enderscape:magnia_crags", "required": false},
+    {"id": "enderscape:veiled_woodlands", "required": false},
+    {"id": "enderscape:void_depths", "required": false},
+    {"id": "enderscape:void_skies", "required": false},
+    {"id": "enderscape:void_sky_islands", "required": false},
+    {"id": "nullscape:crystal_peaks", "required": false},
+    {"id": "nullscape:shadowlands", "required": false},
+    {"id": "nullscape:void_barrens", "required": false},
+    {"id": "incendium:inverted_forest", "required": false},
+    {"id": "ars_nouveau:archwood_forest", "required": false},
+    {"id": "thaumaturge:magical_forest", "required": false},
+    {"id": "thaumaturge:magical_forest_caves", "required": false},
+    {"id": "thaumaturge:eldritch", "required": false},
+    {"id": "jamd:end", "required": false}
   ]
 }

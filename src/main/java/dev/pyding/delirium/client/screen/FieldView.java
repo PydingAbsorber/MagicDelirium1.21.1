@@ -140,7 +140,7 @@ public final class FieldView {
             if(Math.abs(x-281-i*34)>16) continue;
             if(source<0) source=i;
             else {
-                if(source!=i) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new dev.pyding.delirium.network.Decant(origin,source,i));
+                if(source!=i) dev.pyding.delirium.network.Packets.CHANNEL.sendToServer(new dev.pyding.delirium.network.Decant(origin,source,i));
                 source=-1;
             }
             return true;
@@ -247,7 +247,7 @@ public final class FieldView {
         });
         counts.forEach((row,n)->rows.add(Component.literal(n>1?n+"×  "+row:row)));
         if(rows.isEmpty()) rows.add(tr("field.none"));
-        first=Math.clamp(first,0,Math.max(0,rows.size()-5));
+        first=net.minecraft.util.Mth.clamp(first,0,Math.max(0,rows.size()-5));
         for(int i=0;i<5 && first+i<rows.size();i++) line(g,rows.get(first+i),211,134+i*11,154,INK);
         if(rows.size()>5) line(g,tr("field.scroll",first+5,rows.size()),211,191,154,GREEN);
     }

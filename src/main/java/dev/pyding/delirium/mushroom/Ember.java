@@ -9,7 +9,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.projectile.SmallFireball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
-import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
+import net.minecraftforge.event.entity.living.LivingHealEvent;
 
 public final class Ember extends SmallFireball {
     private static final double FALL=.064;
@@ -24,12 +24,10 @@ public final class Ember extends SmallFireball {
 
     public Ember(EntityType<? extends Ember> type, Level level) {
         super(type,level);
-        accelerationPower=0;
     }
 
     @Override protected float getInertia() { return 1; }
-    @Override protected float getLiquidInertia() { return 1; }
-    @Override protected ParticleOptions getTrailParticle() { return null; }
+    @Override protected ParticleOptions getTrailParticle() { return Flourish.motes.get(Kind.WICK).get(); }
     @Override public void tick() {
         if (tickCount>=50) { discard(); return; }
         super.tick();
@@ -38,7 +36,7 @@ public final class Ember extends SmallFireball {
         if (!level().isClientSide) steer();
         if (level().isClientSide) {
             var v=getDeltaMovement();
-            for (int i=0;i<3;i++) {
+            for (int i=1;i<3;i++) {
                 var at=position().subtract(v.scale(i/3.0));
                 level().addParticle(Flourish.motes.get(Kind.WICK).get(),at.x,at.y+.12,at.z,0,-.015,0);
             }
@@ -75,7 +73,7 @@ public final class Ember extends SmallFireball {
             AABB body=ball.getBoundingBox();
             boolean clear=true;
             for (int i=0;i<ticks;i++) {
-                if (!l.noBlockCollision(ball,body.expandTowards(step))) { clear=false; break; }
+                if (l.getBlockCollisions(ball,body.expandTowards(step)).iterator().hasNext()) { clear=false; break; }
                 body=body.move(step);
                 step=step.add(0,-FALL,0);
             }
@@ -92,11 +90,11 @@ public final class Ember extends SmallFireball {
     }
 
     public static void scorch(LivingEntity e,int ticks,int percent) {
-        if (percent>0) Mycelium.effect(e,MagicDelirium.SCORCH,ticks,Math.min(percent,100)-1);
+        if (percent>0) Mycelium.effect(e,MagicDelirium.SCORCH.get(),ticks,Math.min(percent,100)-1);
     }
 
     public static void healing(LivingHealEvent event) {
-        var burn=event.getEntity().getEffect(MagicDelirium.SCORCH);
+        var burn=event.getEntity().getEffect(MagicDelirium.SCORCH.get());
         if (burn!=null) event.setAmount(event.getAmount()*Math.max(0,99-burn.getAmplifier())/100f);
     }
 }
